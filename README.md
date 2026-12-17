@@ -1,4 +1,4 @@
-# Chimahon Kakuyomu Extension (Advanced Search)
+# Chimahon Kakuyomu Extension 
 
 A Kakuyomu (`kakuyomu.jp`) novel source extension and live advanced search studio built for [Chimahon](https://github.com/Chimahon/chimahon) (`SimpleLNReaderSource` / `NovelPluginRuntime`).
 
@@ -10,16 +10,11 @@ Add one of the following repository URLs inside **Chimahon → Browse → Novel 
   ```
   https://ais-pre-m2nlvovpxkeztwkauzxxd7-1034847663605.asia-southeast1.run.app/chimahon/plugins.min.json
   ```
-- **GitHub Raw Repository URL (replace `<owner>/<repo>` with your GitHub repository):**
+- **GitHub Raw Repository URL:**
   ```
-  https://raw.githubusercontent.com/<owner>/<repo>/main/plugins.min.json
+  https://raw.githubusercontent.com/Kayden1412/Dokusha/main/plugins.min.json
   ```
 
-## Included Extension Files
-
-- `plugins.min.json` — Chimahon `NovelPluginDescriptor[]` index with SHA-256 verification.
-- `kakuyomu-advanced.js` — QuickJS-compatible CommonJS plugin implementing `popularNovels`, `searchNovels`, `parseNovel`, and `parseChapter`.
-- `icon.svg` — Source icon asset.
 
 ## Inline Search Operators
 

@@ -1,9 +1,8 @@
 {
   "name": "chimahon-kakuyomu-extension",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
-  "homepage": "https://ais-pre-m2nlvovpxkeztwkauzxxd7-1034847663605.asia-southeast1.run.app/chimahon/plugins.min.json",
   "repository": {
     "type": "git",
     "url": "https://github.com/Chimahon/chimahon"

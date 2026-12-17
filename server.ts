@@ -475,9 +475,10 @@ async function createServer() {
         module: sandboxModule,
         require: (modName: string) => {
           if (modName === 'cheerio') return cheerio;
+          if (modName === '@libs/fetch') return { fetchApi: safeFetchApi };
           throw new Error(`Unsupported module in Chimahon runtime: ${modName}`);
         },
-        fetchApi: safeFetchApi,
+        fetch: safeFetchApi,
         console: {
           log: (...items: unknown[]) => logs.push(items.map(String).join(' ')),
           warn: (...items: unknown[]) => logs.push(items.map(String).join(' ')),

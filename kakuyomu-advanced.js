@@ -3,8 +3,24 @@
 Object.defineProperty(exports, '__esModule', { value: true });
 
 var cheerio = require('cheerio');
+var fetchLib = null;
+try {
+  fetchLib = require('@libs/fetch');
+} catch (e) {}
+var fetchApi =
+  (fetchLib && typeof fetchLib.fetchApi === 'function' && fetchLib.fetchApi) ||
+  (typeof fetch === 'function' ? fetch : null);
 
 var SITE = 'https://kakuyomu.jp';
+var DEFAULT_COVER = 'https://kakuyomu.jp/images/brand/favicons/app-256.png';
+var DEFAULT_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+};
+
+function formatInt(num) {
+  return String(Math.floor(Number(num) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 
 var GENRE_LABELS = {
   FANTASY: '異世界ファンタジー',
@@ -130,33 +146,18 @@ var CONDITION_VALUE_MAP = {
   'Featured Work (特集)': 'feature',
 };
 
-function createCoverDataUri(title, genreLabel, accentHex) {
-  var safeTitle = String(title || 'Kakuyomu')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .slice(0, 32);
-  var safeGenre = String(genreLabel || 'カクヨム')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  var color = /^#[0-9a-fA-F]{6}$/.test(accentHex || '') ? accentHex : '#1E3A8A';
-  var svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">' +
-    '<rect width="300" height="420" fill="' + color + '"/>' +
-    '<rect x="18" y="18" width="264" height="384" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>' +
-    '<text x="28" y="54" fill="rgba(255,255,255,0.85)" font-family="sans-serif" font-size="14">' + safeGenre + '</text>' +
-    '<text x="28" y="120" fill="#ffffff" font-family="sans-serif" font-size="20" font-weight="bold">' + safeTitle + '</text>' +
-    '<text x="28" y="384" fill="rgba(255,255,255,0.65)" font-family="sans-serif" font-size="12">kakuyomu.jp</text>' +
-    '</svg>';
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-}
-
 function extractNextData(html) {
-  var match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-  if (!match || !match[1]) return null;
+  if (!html) return null;
+  var marker = '<script id="__NEXT_DATA__"';
+  var startIdx = html.indexOf(marker);
+  if (startIdx === -1) return null;
+  var openEnd = html.indexOf('>', startIdx);
+  if (openEnd === -1) return null;
+  var closeIdx = html.indexOf('</script>', openEnd + 1);
+  if (closeIdx === -1) return null;
+  var rawJson = html.slice(openEnd + 1, closeIdx);
   try {
-    return JSON.parse(match[1]);
+    return JSON.parse(rawJson);
   } catch (e) {
     return null;
   }
@@ -365,7 +366,7 @@ function parseSearchResults(html) {
     var chars = work.totalCharacterCount || 0;
     var stars = work.totalReviewPoint || 0;
     var eps = work.publicEpisodeCount || 0;
-    var statsLine = genreLabel + ' · ' + eps + '話 · ' + chars.toLocaleString() + '字 · ★' + stars.toLocaleString();
+    var statsLine = genreLabel + ' · ' + eps + '話 · ' + formatInt(chars) + '字 · ★' + formatInt(stars);
     var summaryParts = [statsLine];
     if (work.catchphrase) summaryParts.push(work.catchphrase);
     if (work.introduction) summaryParts.push(work.introduction);
@@ -373,7 +374,7 @@ function parseSearchResults(html) {
     novels.push({
       name: work.title || ('Work ' + work.id),
       path: 'works/' + work.id,
-      cover: createCoverDataUri(work.title, genreLabel, work.baseColor),
+      cover: work.adminCoverImageUrl || DEFAULT_COVER,
       author: authorName,
       genres: genreLabel,
       status: statusText,
@@ -385,10 +386,10 @@ function parseSearchResults(html) {
 
 function KakuyomuPlugin() {
   this.id = 'kakuyomu-advanced';
-  this.name = 'Kakuyomu (Advanced Search)';
-  this.icon = 'src/jp/kakuyomu/icon.png';
+  this.name = 'Kakuyomu (Fixed)';
+  this.icon = DEFAULT_COVER;
   this.site = SITE;
-  this.version = '1.1.0';
+  this.version = '1.1.1';
   this.filters = {
     sort_order: {
       label: 'Sort Order',
@@ -524,14 +525,14 @@ function KakuyomuPlugin() {
 KakuyomuPlugin.prototype.popularNovels = async function (pageNo, options) {
   var opts = options || {};
   var url = buildSearchUrl(pageNo || 1, !!opts.showLatestNovels, opts.filters || this.filters, '');
-  var res = await fetchApi(url);
+  var res = await fetchApi(url, { headers: DEFAULT_HEADERS });
   var html = await res.text();
   return parseSearchResults(html);
 };
 
 KakuyomuPlugin.prototype.searchNovels = async function (searchTerm, pageNo) {
   var url = buildSearchUrl(pageNo || 1, false, this.filters, searchTerm || '');
-  var res = await fetchApi(url);
+  var res = await fetchApi(url, { headers: DEFAULT_HEADERS });
   var html = await res.text();
   return parseSearchResults(html);
 };
@@ -540,7 +541,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
   var cleanPath = String(novelPath || '').replace(/^\/+/, '').replace(/^https?:\/\/kakuyomu\.jp\//, '');
   var workId = cleanPath.replace(/^works\//, '').split('/')[0];
   var url = SITE + '/works/' + workId;
-  var res = await fetchApi(url);
+  var res = await fetchApi(url, { headers: DEFAULT_HEADERS });
   var html = await res.text();
 
   var nextData = extractNextData(html);
@@ -559,9 +560,9 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
   if (work && work.introduction) summaryLines.push(work.introduction);
   if (work) {
     var stats = [
-      '文字数: ' + Number(work.totalCharacterCount || 0).toLocaleString() + '字',
+      '文字数: ' + formatInt(work.totalCharacterCount || 0) + '字',
       '話数: ' + Number(work.publicEpisodeCount || 0) + '話',
-      '評価: ★' + Number(work.totalReviewPoint || 0).toLocaleString(),
+      '評価: ★' + formatInt(work.totalReviewPoint || 0),
     ];
     if (tags) stats.push('タグ: ' + tags);
     summaryLines.push(stats.join(' / '));
@@ -616,7 +617,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
   return {
     path: 'works/' + workId,
     name: title,
-    cover: (work && work.adminCoverImageUrl) || createCoverDataUri(title, genreLabel, work && work.baseColor),
+    cover: (work && work.adminCoverImageUrl) || DEFAULT_COVER,
     author: author,
     genres: [genreLabel, tags].filter(Boolean).join(', '),
     status: status,
@@ -628,7 +629,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
 KakuyomuPlugin.prototype.parseChapter = async function (chapterPath) {
   var cleanPath = String(chapterPath || '').replace(/^\/+/, '').replace(/^https?:\/\/kakuyomu\.jp\//, '');
   var url = SITE + '/' + cleanPath;
-  var res = await fetchApi(url);
+  var res = await fetchApi(url, { headers: DEFAULT_HEADERS });
   var html = await res.text();
   var $ = cheerio.load(html);
 

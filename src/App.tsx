@@ -12,7 +12,7 @@ import {
   type PluginBuildOptions,
 } from './shared/pluginGenerator.ts';
 
-const STORAGE_KEY = 'chimahon_kakuyomu_plugin_options_v1';
+const STORAGE_KEY = 'chimahon_kakuyomu_plugin_options_v2';
 
 function loadInitialOptions(): PluginBuildOptions {
   if (typeof window === 'undefined') return DEFAULT_PLUGIN_OPTIONS;

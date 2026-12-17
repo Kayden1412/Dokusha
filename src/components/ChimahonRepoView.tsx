@@ -20,6 +20,8 @@ const INLINE_OPERATORS: readonly { syntax: string; description: string }[] = [
 export function ChimahonRepoView({ options, generatedCode }: ChimahonRepoViewProps) {
   const [sha256, setSha256] = useState('');
   const [copiedRepo, setCopiedRepo] = useState(false);
+  const [copiedGithubRepo, setCopiedGithubRepo] = useState(false);
+  const [githubRepoInput, setGithubRepoInput] = useState('');
 
   const queryStr = useMemo(() => {
     const p = new URLSearchParams({
@@ -36,6 +38,22 @@ export function ChimahonRepoView({ options, generatedCode }: ChimahonRepoViewPro
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const repoUrl = `${origin}/chimahon/plugins.min.json?${queryStr}`;
+
+  const githubRawBase = useMemo(() => {
+    const raw = githubRepoInput.trim().replace(/\.git$/, '').replace(/\/+$/, '');
+    if (!raw) return '';
+    const ghMatch = raw.match(/github\.com\/([^/]+)\/([^/]+)/i);
+    if (ghMatch) {
+      return `https://raw.githubusercontent.com/${ghMatch[1]}/${ghMatch[2]}/main`;
+    }
+    const shortMatch = raw.match(/^([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/);
+    if (shortMatch) {
+      return `https://raw.githubusercontent.com/${shortMatch[1]}/${shortMatch[2]}/main`;
+    }
+    return '';
+  }, [githubRepoInput]);
+
+  const githubManifestUrl = githubRawBase ? `${githubRawBase}/plugins.min.json` : '';
 
   useEffect(() => {
     let active = true;
@@ -58,15 +76,46 @@ export function ChimahonRepoView({ options, generatedCode }: ChimahonRepoViewPro
   }, [generatedCode]);
 
   const manifestJson = useMemo(() => {
+    if (githubRawBase) {
+      const codeUrl = `${githubRawBase}/${options.pluginId || 'kakuyomu-advanced'}.js`;
+      return JSON.stringify(
+        [
+          {
+            id: options.pluginId,
+            name: options.pluginName,
+            site: 'https://kakuyomu.jp',
+            lang: 'Japanese',
+            version: options.version,
+            url: codeUrl,
+            codeUrl,
+            iconUrl: `${githubRawBase}/icon.svg`,
+            sha256,
+          },
+        ],
+        null,
+        2,
+      );
+    }
     const list = buildChimahonManifest(origin || 'http://localhost:3000', options, sha256);
     return JSON.stringify(list, null, 2);
-  }, [origin, options, sha256]);
+  }, [githubRawBase, origin, options, sha256]);
 
   const handleCopyRepo = async () => {
     try {
       await navigator.clipboard.writeText(repoUrl);
       setCopiedRepo(true);
       setTimeout(() => setCopiedRepo(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleCopyGithubRepo = async () => {
+    if (!githubManifestUrl) return;
+    try {
+      await navigator.clipboard.writeText(githubManifestUrl);
+      setCopiedGithubRepo(true);
+      setTimeout(() => setCopiedGithubRepo(false), 1800);
     } catch {
       // Ignore clipboard failure
     }
@@ -118,35 +167,86 @@ export function ChimahonRepoView({ options, generatedCode }: ChimahonRepoViewPro
       </div>
 
       {/* Live Repository Endpoint */}
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-display text-sm font-semibold text-slate-900">
-          Hosted Repository URL
-        </h2>
-        <p className="mt-1 text-xs text-slate-600">
-          Paste this URL directly into Chimahon under Novel Extension Repositories, or download both files to host statically on GitHub Pages.
-        </p>
+      <section className="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-slate-900">
+            Hosted Repository URL
+          </h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Paste this URL directly into Chimahon under Novel Extension Repositories, or connect your GitHub repository below.
+          </p>
 
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <code className="flex-1 truncate rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-xs text-slate-800">
-            {repoUrl}
-          </code>
-          <button
-            type="button"
-            onClick={handleCopyRepo}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap shrink-0 min-h-[40px]"
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="flex-1 truncate rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-xs text-slate-800">
+              {repoUrl}
+            </code>
+            <button
+              type="button"
+              onClick={handleCopyRepo}
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap shrink-0 min-h-[40px]"
+            >
+              {copiedRepo ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copied URL</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copy Repo URL</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-100 pt-4">
+          <label
+            htmlFor="github-repo-url-input"
+            className="block font-display text-sm font-semibold text-slate-900"
           >
-            {copiedRepo ? (
-              <>
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copied URL</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy Repo URL</span>
-              </>
+            GitHub Repository URL
+          </label>
+          <p className="mt-1 text-xs text-slate-600">
+            Enter your GitHub repository (e.g.{' '}
+            <code className="font-mono text-slate-800">https://github.com/username/repo</code>) to derive its raw Chimahon repository URL and update the downloadable manifest.
+          </p>
+
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="github-repo-url-input"
+              type="text"
+              value={githubRepoInput}
+              onChange={(e) => setGithubRepoInput(e.target.value)}
+              placeholder="https://github.com/username/chimahon-kakuyomu"
+              className="flex-1 rounded-md border border-slate-200 bg-white px-3 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+            />
+            {githubManifestUrl && (
+              <button
+                type="button"
+                onClick={handleCopyGithubRepo}
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 min-h-[40px]"
+              >
+                {copiedGithubRepo ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    <span>Copied GitHub URL</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copy Raw Repo URL</span>
+                  </>
+                )}
+              </button>
             )}
-          </button>
+          </div>
+
+          {githubManifestUrl && (
+            <code className="mt-2 block truncate rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-blue-700">
+              {githubManifestUrl}
+            </code>
+          )}
         </div>
       </section>
 

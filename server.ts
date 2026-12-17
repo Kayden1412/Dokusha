@@ -80,11 +80,18 @@ function mapApolloWorkToSummary(
   const firstEp = firstEpRef ? apollo[firstEpRef] : undefined;
   const firstEpId = firstEp?.id ? String(firstEp.id) : null;
 
+  const rawTitle = String(work.title ?? `Work ${id}`);
+  const cleanWorkTitle = rawTitle
+    .replace(/[\r\n\t\u3000]+/g, ' ')
+    .replace(/\u2010/g, '-')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
   return {
     id,
     path: `works/${id}`,
     url: `${KAKUYOMU_ORIGIN}/works/${id}`,
-    title: String(work.title ?? `Work ${id}`),
+    title: cleanWorkTitle || `Work ${id}`,
     catchphrase: String(work.catchphrase ?? ''),
     introduction: String(work.introduction ?? ''),
     authorId,

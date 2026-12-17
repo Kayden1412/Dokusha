@@ -13,7 +13,7 @@ export interface PluginBuildOptions {
 export const DEFAULT_PLUGIN_OPTIONS: PluginBuildOptions = {
   pluginId: 'kakuyomu-advanced',
   pluginName: 'Kakuyomu (Fixed)',
-  version: '1.1.1',
+  version: '1.1.2',
   defaultOrder: 'weekly_ranking',
   rubyMode: 'preserve',
   includeStatsInSummary: true,
@@ -25,7 +25,7 @@ export function generateChimahonKakuyomuPlugin(
 ): string {
   const safeId = opts.pluginId.replace(/[^a-zA-Z0-9._-]/g, '') || 'kakuyomu-advanced';
   const safeName = opts.pluginName.replace(/['"\\]/g, '') || 'Kakuyomu (Fixed)';
-  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.1.1';
+  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.1.2';
   const stripRuby = opts.rubyMode === 'strip';
   const includeStats = opts.includeStatsInSummary;
   const defaultOrder = opts.defaultOrder;
@@ -53,6 +53,14 @@ var DEFAULT_HEADERS = {
 
 function formatInt(num) {
   return String(Math.floor(Number(num) || 0)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
+}
+
+function cleanTitle(raw) {
+  return String(raw || '')
+    .replace(/[\\r\\n\\t\\u3000]+/g, ' ')
+    .replace(/\\u2010/g, '-')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
 }
 
 var GENRE_LABELS = {
@@ -405,7 +413,7 @@ function parseSearchResults(html) {
     if (work.introduction) summaryParts.push(work.introduction);
 
     novels.push({
-      name: work.title || ('Work ' + work.id),
+      name: cleanTitle(work.title) || ('Work ' + work.id),
       path: 'works/' + work.id,
       cover: work.adminCoverImageUrl || DEFAULT_COVER,
       author: authorName,
@@ -581,7 +589,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
   var apollo = nextData && nextData.props && nextData.props.pageProps && nextData.props.pageProps.__APOLLO_STATE__;
   var work = apollo ? apollo['Work:' + workId] : null;
 
-  var title = (work && work.title) || ('Work ' + workId);
+  var title = cleanTitle(work && work.title) || ('Work ' + workId);
   var authorRef = work && work.author && work.author.__ref ? apollo[work.author.__ref] : null;
   var author = (authorRef && (authorRef.activityName || authorRef.name)) || '';
   var genreLabel = (work && GENRE_LABELS[work.genre]) || (work && work.genre) || 'カクヨム';
@@ -611,7 +619,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
       var tocRef = tocUnions[i] && tocUnions[i].__ref ? apollo[tocUnions[i].__ref] : null;
       if (!tocRef) continue;
       var chapterObj = tocRef.chapter && tocRef.chapter.__ref ? apollo[tocRef.chapter.__ref] : null;
-      var sectionPrefix = chapterObj && chapterObj.title ? chapterObj.title + ' — ' : '';
+      var sectionName = chapterObj && chapterObj.title ? cleanTitle(chapterObj.title) : undefined;
       var epRefs = tocRef.episodeUnions || [];
       for (var j = 0; j < epRefs.length; j++) {
         var ep = epRefs[j] && epRefs[j].__ref ? apollo[epRefs[j].__ref] : null;
@@ -619,10 +627,11 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
         seen[ep.id] = true;
         epIndex += 1;
         chapters.push({
-          name: sectionPrefix + (ep.title || ('Episode ' + epIndex)),
+          name: cleanTitle(ep.title) || ('Episode ' + epIndex),
           path: 'works/' + workId + '/episodes/' + ep.id,
           releaseTime: ep.publishedAt || undefined,
           chapterNumber: epIndex,
+          scanlator: sectionName,
         });
       }
     }
@@ -636,7 +645,7 @@ KakuyomuPlugin.prototype.parseNovel = async function (novelPath) {
             seen[ep2.id] = true;
             epIndex += 1;
             chapters.push({
-              name: ep2.title || ('Episode ' + epIndex),
+              name: cleanTitle(ep2.title) || ('Episode ' + epIndex),
               path: 'works/' + workId + '/episodes/' + ep2.id,
               releaseTime: ep2.publishedAt || undefined,
               chapterNumber: epIndex,
@@ -737,7 +746,7 @@ export function buildChimahonManifest(
       version: opts.version,
       url: codeUrl,
       codeUrl,
-      iconUrl: `${base}/chimahon/icon.svg`,
+      iconUrl: 'https://kakuyomu.jp/images/brand/favicons/app-256.png',
       sha256,
     },
   ];

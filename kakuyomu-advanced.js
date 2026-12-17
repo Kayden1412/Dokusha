@@ -24,8 +24,9 @@ function formatInt(num) {
 
 function cleanTitle(raw) {
   return String(raw || '')
-    .replace(/[\r\n\t\u3000]+/g, ' ')
-    .replace(/\u2010/g, '-')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\r\n\t\u00A0\u2000-\u200A\u202F\u205F\u3000]+/g, ' ')
+    .replace(/[\u2010-\u2015\u2212\uFF0D]/g, '-')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -397,7 +398,7 @@ function KakuyomuPlugin() {
   this.name = 'Kakuyomu (Fixed)';
   this.icon = DEFAULT_COVER;
   this.site = SITE;
-  this.version = '1.1.2';
+  this.version = '1.1.3';
   this.filters = {
     sort_order: {
       label: 'Sort Order',

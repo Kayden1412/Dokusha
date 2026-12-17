@@ -13,7 +13,7 @@ export interface PluginBuildOptions {
 export const DEFAULT_PLUGIN_OPTIONS: PluginBuildOptions = {
   pluginId: 'kakuyomu-advanced',
   pluginName: 'Kakuyomu (Fixed)',
-  version: '1.1.2',
+  version: '1.1.3',
   defaultOrder: 'weekly_ranking',
   rubyMode: 'preserve',
   includeStatsInSummary: true,
@@ -25,7 +25,7 @@ export function generateChimahonKakuyomuPlugin(
 ): string {
   const safeId = opts.pluginId.replace(/[^a-zA-Z0-9._-]/g, '') || 'kakuyomu-advanced';
   const safeName = opts.pluginName.replace(/['"\\]/g, '') || 'Kakuyomu (Fixed)';
-  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.1.2';
+  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.1.3';
   const stripRuby = opts.rubyMode === 'strip';
   const includeStats = opts.includeStatsInSummary;
   const defaultOrder = opts.defaultOrder;
@@ -57,8 +57,9 @@ function formatInt(num) {
 
 function cleanTitle(raw) {
   return String(raw || '')
-    .replace(/[\\r\\n\\t\\u3000]+/g, ' ')
-    .replace(/\\u2010/g, '-')
+    .replace(/[\\u200B-\\u200D\\uFEFF]/g, '')
+    .replace(/[\\r\\n\\t\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]+/g, ' ')
+    .replace(/[\\u2010-\\u2015\\u2212\\uFF0D]/g, '-')
     .replace(/\\s{2,}/g, ' ')
     .trim();
 }

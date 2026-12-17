@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download, ExternalLink } from 'lucide-react';
+import { buildChimahonManifest, type PluginBuildOptions } from '../shared/pluginGenerator.ts';
+
+interface ChimahonRepoViewProps {
+  options: PluginBuildOptions;
+  generatedCode: string;
+}
+
+const INLINE_OPERATORS: readonly { syntax: string; description: string }[] = [
+  { syntax: 'genre:fantasy', description: 'Filter by Kakuyomu genre key (fantasy, action, sf, romance, etc.)' },
+  { syntax: 'status:completed', description: 'Restrict to completed works (completed or running)' },
+  { syntax: 'order:popular', description: 'Sort by cumulative ranking, weekly_ranking, published_at, or last_episode_published_at' },
+  { syntax: 'min:100000 max:500000', description: 'Bound total character count for immersion length targeting' },
+  { syntax: 'stars:1000', description: 'Require minimum review star points (★)' },
+  { syntax: 'updated:7days', description: 'Filter recently updated works (1days, 7days, 1months, 3months, 1years)' },
+  { syntax: '-ハーレム -NTR', description: 'Exclude keywords directly inside Chimahon search input' },
+];
+
+export function ChimahonRepoView({ options, generatedCode }: ChimahonRepoViewProps) {
+  const [sha256, setSha256] = useState('');
+  const [copiedRepo, setCopiedRepo] = useState(false);
+
+  const queryStr = useMemo(() => {
+    const p = new URLSearchParams({
+      pluginId: options.pluginId,
+      pluginName: options.pluginName,
+      version: options.version,
+      defaultOrder: options.defaultOrder,
+      rubyMode: options.rubyMode,
+      includeStatsInSummary: String(options.includeStatsInSummary),
+      defaultExcludeCruel: String(options.defaultExcludeCruel),
+    });
+    return p.toString();
+  }, [options]);
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const repoUrl = `${origin}/chimahon/plugins.min.json?${queryStr}`;
+
+  useEffect(() => {
+    let active = true;
+    crypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(generatedCode))
+      .then((buf) => {
+        if (!active) return;
+        setSha256(
+          Array.from(new Uint8Array(buf))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join(''),
+        );
+      })
+      .catch(() => {
+        if (active) setSha256('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [generatedCode]);
+
+  const manifestJson = useMemo(() => {
+    const list = buildChimahonManifest(origin || 'http://localhost:3000', options, sha256);
+    return JSON.stringify(list, null, 2);
+  }, [origin, options, sha256]);
+
+  const handleCopyRepo = async () => {
+    try {
+      await navigator.clipboard.writeText(repoUrl);
+      setCopiedRepo(true);
+      setTimeout(() => setCopiedRepo(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleDownloadManifest = () => {
+    const blob = new Blob([manifestJson], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'plugins.min.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl text-balance">
+            Chimahon Novel Extension Repository
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-600">
+            This server hosts a live{' '}
+            <code className="font-mono text-xs text-slate-800">plugins.min.json</code> index matching Chimahon&apos;s{' '}
+            <code className="font-mono text-xs text-slate-800">NovelPluginManager</code> descriptor format with real SHA-256 verification.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadManifest}
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 min-h-[40px] whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Download plugins.min.json</span>
+          </button>
+          <a
+            href="https://github.com/Chimahon/chimahon"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 min-h-[40px] whitespace-nowrap"
+          >
+            <span>Chimahon GitHub</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {/* Live Repository Endpoint */}
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h2 className="font-display text-sm font-semibold text-slate-900">
+          Hosted Repository URL
+        </h2>
+        <p className="mt-1 text-xs text-slate-600">
+          Paste this URL directly into Chimahon under Novel Extension Repositories, or download both files to host statically on GitHub Pages.
+        </p>
+
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <code className="flex-1 truncate rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-xs text-slate-800">
+            {repoUrl}
+          </code>
+          <button
+            type="button"
+            onClick={handleCopyRepo}
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap shrink-0 min-h-[40px]"
+          >
+            {copiedRepo ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copied URL</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copy Repo URL</span>
+              </>
+            )}
+          </button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Installation Steps + Search Operators */}
+        <div className="space-y-6 lg:col-span-6">
+          <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="font-display text-sm font-semibold text-slate-900">
+              Install in Chimahon Android
+            </h2>
+            <ol className="mt-3 space-y-3 text-sm text-slate-700">
+              <li>
+                <span className="font-semibold text-slate-900">01. Open Novel Sources:</span>{' '}
+                In Chimahon, open the Browse tab and switch to Novel Extensions.
+              </li>
+              <li>
+                <span className="font-semibold text-slate-900">02. Add Extension Repository:</span>{' '}
+                Open Extension Repos, tap Add, and paste the hosted{' '}
+                <code className="font-mono text-xs">plugins.min.json</code> URL above.
+              </li>
+              <li>
+                <span className="font-semibold text-slate-900">03. Install Kakuyomu:</span>{' '}
+                Refresh the extension catalog and install{' '}
+                <span className="font-medium">{options.pluginName}</span>.
+              </li>
+              <li>
+                <span className="font-semibold text-slate-900">04. Read with Yomitan:</span>{' '}
+                Use either the Filter sheet inside Chimahon or inline operators in the search box to find target-length Japanese novels, then tap any word while reading for instant dictionary lookup and Anki mining.
+              </li>
+            </ol>
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="font-display text-sm font-semibold text-slate-900">
+              Inline Search Operators (Supported in Chimahon Search Bar)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Because Chimahon invokes <code className="font-mono">searchNovels(query, page)</code> when text is entered, the plugin parses these prefixes directly from your search query:
+            </p>
+            <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
+              {INLINE_OPERATORS.map((op) => (
+                <div key={op.syntax} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <code className="font-mono text-xs font-semibold text-blue-700 shrink-0">
+                    {op.syntax}
+                  </code>
+                  <span className="text-xs text-slate-600 sm:text-right">{op.description}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Live Manifest JSON */}
+        <section className="overflow-hidden rounded-lg border border-slate-200 bg-slate-950 text-slate-100 lg:col-span-6">
+          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 text-xs text-slate-400">
+            <span className="font-mono">plugins.min.json</span>
+            <span className="font-mono">NovelPluginDescriptor[]</span>
+          </div>
+          <pre className="overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-200">
+            <code>{manifestJson}</code>
+          </pre>
+        </section>
+      </div>
+    </div>
+  );
+}

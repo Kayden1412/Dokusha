@@ -17,7 +17,7 @@ export interface PluginBuildOptions {
 export const DEFAULT_PLUGIN_OPTIONS: PluginBuildOptions = {
   pluginId: 'kakuyomu-advanced',
   pluginName: 'Kakuyomu (Fixed)',
-  version: '1.3.0',
+  version: '1.3.1',
   defaultOrder: 'weekly_ranking',
   rubyMode: 'preserve',
   includeStatsInSummary: true,
@@ -29,7 +29,7 @@ export function generateChimahonKakuyomuPlugin(
 ): string {
   const safeId = opts.pluginId.replace(/[^a-zA-Z0-9._-]/g, '') || 'kakuyomu-advanced';
   const safeName = opts.pluginName.replace(/['"\\]/g, '') || 'Kakuyomu (Fixed)';
-  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.3.0';
+  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.3.1';
   const stripRuby = opts.rubyMode === 'strip';
   const includeStats = opts.includeStatsInSummary;
   const defaultOrder = opts.defaultOrder;

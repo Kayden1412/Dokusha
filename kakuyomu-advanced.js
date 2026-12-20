@@ -572,7 +572,7 @@ function KakuyomuPlugin() {
   this.name = 'Kakuyomu (Fixed)';
   this.icon = DEFAULT_COVER;
   this.site = SITE;
-  this.version = '1.3.0';
+  this.version = '1.3.1';
   this.filters = {
     include_keywords: {
       label: 'Include Keywords',

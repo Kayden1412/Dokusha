@@ -31,6 +31,11 @@ function cleanTitle(raw) {
     .trim();
 }
 
+function cleanDate(raw) {
+  var s = String(raw || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
 var GENRE_LABELS = {
   FANTASY: '異世界ファンタジー',
   ACTION: '現代ファンタジー',
@@ -78,6 +83,15 @@ var STATUS_VALUE_MAP = {
 var CHAR_RANGE_VALUE_MAP = {
   '': '',
   'Any length': '',
+  '-20000': '-20000',
+  'Up to 20k chars': '-20000',
+  '20000-100000': '20000-100000',
+  '20k - 100k chars': '20000-100000',
+  '100000-': '100000-',
+  '100k+ chars': '100000-',
+  '500000-': '500000-',
+  '500k+ chars': '500000-',
+  // Legacy preset compatibility
   '-10000': '-10000',
   'Up to 10k chars': '-10000',
   '10000-50000': '10000-50000',
@@ -92,6 +106,19 @@ var CHAR_RANGE_VALUE_MAP = {
   '1M+ chars': '1000000-',
 };
 
+var REVIEW_RANGE_VALUE_MAP = {
+  '': '',
+  'Any stars': '',
+  '-9': '-9',
+  '0 - 9 stars': '-9',
+  '10-': '10-',
+  '10+ stars': '10-',
+  '100-': '100-',
+  '100+ stars': '100-',
+  '1000-': '1000-',
+  '1,000+ stars': '1000-',
+};
+
 var DATE_RANGE_VALUE_MAP = {
   '': '',
   'Any time': '',
@@ -101,10 +128,33 @@ var DATE_RANGE_VALUE_MAP = {
   'Past 7 days': '7days',
   '1months': '1months',
   'Past month': '1months',
-  '3months': '3months',
-  'Past 3 months': '3months',
+  '6months': '6months',
+  'Past 6 months': '6months',
   '1years': '1years',
   'Past year': '1years',
+};
+
+var CONTEST_VALUE_MAP = {
+  "": "",
+  "Any contest": "",
+  "yokohama_2026": "yokohama_2026",
+  "横浜市×カクヨム「横浜から生まれる物語」コンテスト": "yokohama_2026",
+  "kakuyomu_contest_12": "kakuyomu_contest_12",
+  "カクヨムコンテスト12": "kakuyomu_contest_12",
+  "kakuyomu_contest_short_12": "kakuyomu_contest_short_12",
+  "カクヨムコンテスト12【短編】": "kakuyomu_contest_short_12",
+  "earthstar_2026": "earthstar_2026",
+  "第１回アース・スター文庫キャラクター小説大賞": "earthstar_2026",
+  "tokimeku2026": "tokimeku2026",
+  "カクヨムときめく小説大賞【ナツガタリ'26】": "tokimeku2026",
+  "kadocomi_2026": "kadocomi_2026",
+  "カドコミ漫画原作コンテスト【ナツガタリ'26】": "kadocomi_2026",
+  "mystery_horror_2026": "mystery_horror_2026",
+  "カクヨムミステリー＆ホラー小説コンテスト【ナツガタリ'26】": "mystery_horror_2026",
+  "sharedworld_kantei_2026": "sharedworld_kantei_2026",
+  "カクヨムシェアワールド「神格鑑定局」小説コンテスト【ナツガタリ'26】": "sharedworld_kantei_2026",
+  "tanka_2026": "tanka_2026",
+  "第2回カクヨム短歌賞【ナツガタリ'26】": "tanka_2026"
 };
 
 var GENRE_VALUE_MAP = {
@@ -140,19 +190,40 @@ var GENRE_VALUE_MAP = {
 
 var CONDITION_VALUE_MAP = {
   cruel: 'cruel',
+  'Cruel Depictions (残酷描写有り)': 'cruel',
   'Cruel Depictions (残酷描写)': 'cruel',
   violent: 'violent',
+  'Violent Depictions (暴力描写有り)': 'violent',
   'Violent Depictions (暴力描写)': 'violent',
   sexual: 'sexual',
+  'Sexual Depictions (性描写有り)': 'sexual',
   'Sexual Depictions (性描写)': 'sexual',
+  feature: 'feature',
+  'Featured Work (特集ピックアップ)': 'feature',
+  'Featured Work (特集)': 'feature',
+  next: 'next',
+  'Kakuyomu Next (ネクスト掲載)': 'next',
   has_publication: 'has_publication',
+  'Published / Adapted (書籍化・メディアミックス)': 'has_publication',
   'Published / Adapted (書籍化)': 'has_publication',
   contest_awarded: 'contest_awarded',
   'Contest Awarded (コンテスト受賞)': 'contest_awarded',
-  next: 'next',
-  'Kakuyomu Next (ネクスト掲載)': 'next',
-  feature: 'feature',
-  'Featured Work (特集)': 'feature',
+  following: 'following',
+  'Following Works (フォロー中・要ログイン)': 'following',
+  read: 'read',
+  'Already Read (閲覧済み・要ログイン)': 'read',
+};
+
+var VALID_CONDITIONS = {
+  cruel: true,
+  violent: true,
+  sexual: true,
+  feature: true,
+  next: true,
+  has_publication: true,
+  contest_awarded: true,
+  following: true,
+  read: true,
 };
 
 function extractNextData(html) {
@@ -197,6 +268,14 @@ function mapArrayValues(raw, valueMap) {
   return out;
 }
 
+function mergeUnique(base, extra) {
+  var out = base.slice();
+  for (var i = 0; i < extra.length; i++) {
+    if (extra[i] && out.indexOf(extra[i]) === -1) out.push(extra[i]);
+  }
+  return out;
+}
+
 function parseInlineQuery(rawSearchTerm) {
   var tokens = String(rawSearchTerm || '').trim().split(/\s+/).filter(Boolean);
   var includeTerms = [];
@@ -208,15 +287,27 @@ function parseInlineQuery(rawSearchTerm) {
     minChars: '',
     maxChars: '',
     minStars: '',
+    maxStars: '',
     updated: '',
+    updatedFrom: '',
+    updatedTo: '',
+    published: '',
+    publishedFrom: '',
+    publishedTo: '',
+    contest: '',
+    contestCategory: '',
+    includeConditions: [],
+    excludeConditions: [],
   };
 
   for (var i = 0; i < tokens.length; i++) {
     var tk = tokens[i];
     var lower = tk.toLowerCase();
     if (lower.indexOf('genre:') === 0) {
-      var g = lower.slice(6);
-      if (g) parsed.genres.push(g);
+      var gs = lower.slice(6).split(',');
+      for (var gi = 0; gi < gs.length; gi++) {
+        if (gs[gi] && parsed.genres.indexOf(gs[gi]) === -1) parsed.genres.push(gs[gi]);
+      }
     } else if (lower.indexOf('status:') === 0) {
       var st = lower.slice(7);
       if (st === 'ongoing' || st === 'running') parsed.status = 'running';
@@ -227,10 +318,42 @@ function parseInlineQuery(rawSearchTerm) {
       parsed.minChars = lower.slice(4).replace(/[^0-9]/g, '');
     } else if (lower.indexOf('max:') === 0) {
       parsed.maxChars = lower.slice(4).replace(/[^0-9]/g, '');
-    } else if (lower.indexOf('stars:') === 0) {
-      parsed.minStars = lower.slice(6).replace(/[^0-9]/g, '');
+    } else if (lower.indexOf('stars:') === 0 || lower.indexOf('minstars:') === 0) {
+      parsed.minStars = lower.slice(lower.indexOf(':') + 1).replace(/[^0-9]/g, '');
+    } else if (lower.indexOf('maxstars:') === 0) {
+      parsed.maxStars = lower.slice(9).replace(/[^0-9]/g, '');
     } else if (lower.indexOf('updated:') === 0) {
       parsed.updated = lower.slice(8);
+    } else if (lower.indexOf('updfrom:') === 0) {
+      parsed.updatedFrom = cleanDate(tk.slice(8));
+    } else if (lower.indexOf('updto:') === 0) {
+      parsed.updatedTo = cleanDate(tk.slice(6));
+    } else if (lower.indexOf('pub:') === 0) {
+      parsed.published = lower.slice(4);
+    } else if (lower.indexOf('pubfrom:') === 0) {
+      parsed.publishedFrom = cleanDate(tk.slice(8));
+    } else if (lower.indexOf('pubto:') === 0) {
+      parsed.publishedTo = cleanDate(tk.slice(6));
+    } else if (lower.indexOf('contest:') === 0) {
+      parsed.contest = tk.slice(8).trim();
+    } else if (lower.indexOf('contestcat:') === 0) {
+      parsed.contestCategory = tk.slice(11).replace(/[^0-9]/g, '');
+    } else if (lower.indexOf('inc:') === 0) {
+      var incs = lower.slice(4).split(',');
+      for (var ii = 0; ii < incs.length; ii++) {
+        if (VALID_CONDITIONS[incs[ii]] && parsed.includeConditions.indexOf(incs[ii]) === -1) {
+          parsed.includeConditions.push(incs[ii]);
+        }
+      }
+    } else if (lower.indexOf('exc:') === 0) {
+      var excs = lower.slice(4).split(',');
+      for (var ei = 0; ei < excs.length; ei++) {
+        if (VALID_CONDITIONS[excs[ei]] && parsed.excludeConditions.indexOf(excs[ei]) === -1) {
+          parsed.excludeConditions.push(excs[ei]);
+        }
+      }
+    } else if (lower.indexOf('ex:') === 0 && tk.length > 3) {
+      excludeTerms.push(tk.slice(3));
     } else if (tk.indexOf('-') === 0 && tk.length > 1) {
       excludeTerms.push(tk.slice(1));
     } else {
@@ -254,15 +377,15 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
   }
 
   var inline = parseInlineQuery(searchTerm);
-  var rawKeyword = getFilterValue(filters, ['keyword', 'include_keywords']);
-  var q = inline.q || (rawKeyword ? String(rawKeyword).trim() : '');
+  var rawKeyword = getFilterValue(filters, ['include_keywords', 'keyword']);
+  var q = [inline.q, rawKeyword ? String(rawKeyword).trim() : ''].filter(Boolean).join(' ');
   pushParam('q', q);
 
   var rawExQ = getFilterValue(filters, ['exclude_keywords', 'exclude_keyword']);
   var exQ = [inline.exQ, rawExQ ? String(rawExQ).trim() : ''].filter(Boolean).join(' ');
   pushParam('ex_q', exQ);
 
-  var rawOrder = getFilterValue(filters, ['order', 'sort_order']);
+  var rawOrder = getFilterValue(filters, ['sort_order', 'order']);
   var order = inline.parsed.order ||
     (showLatestNovels ? 'last_episode_published_at' : (ORDER_VALUE_MAP[rawOrder] || 'weekly_ranking'));
   pushParam('order', order);
@@ -275,7 +398,7 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
     pushParam('genre_name', genres.join(','));
   }
 
-  var rawStatus = getFilterValue(filters, ['status', 'serial_status']);
+  var rawStatus = getFilterValue(filters, ['serial_status', 'status']);
   var status = inline.parsed.status || (STATUS_VALUE_MAP[rawStatus] || '');
   if (status) {
     pushParam('serial_status', status);
@@ -293,33 +416,66 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
     if (charRange) pushParam('total_character_count_range', charRange);
   }
 
-  var minStars = inline.parsed.minStars || String(getFilterValue(filters, ['min_review_points', 'min_stars']) || '').replace(/[^0-9]/g, '');
-  if (minStars) {
+  var rawReviewRange = getFilterValue(filters, ['review_points', 'review_point']);
+  var minStars = inline.parsed.minStars || String(getFilterValue(filters, ['min_stars', 'min_review_points']) || '').replace(/[^0-9]/g, '');
+  var maxStars = inline.parsed.maxStars || String(getFilterValue(filters, ['max_stars', 'max_review_points']) || '').replace(/[^0-9]/g, '');
+  if (minStars || maxStars) {
     pushParam('total_review_point_range', 'custom');
-    pushParam('total_review_point_min', minStars);
+    if (minStars) pushParam('total_review_point_min', minStars);
+    if (maxStars) pushParam('total_review_point_max', maxStars);
+  } else {
+    var reviewRange = REVIEW_RANGE_VALUE_MAP[rawReviewRange] || '';
+    if (reviewRange) pushParam('total_review_point_range', reviewRange);
   }
 
-  var rawUpdated = inline.parsed.updated || DATE_RANGE_VALUE_MAP[getFilterValue(filters, ['last_updated', 'updated_within'])] || '';
-  if (rawUpdated) {
-    pushParam('last_episode_published_date_range', rawUpdated);
+  var updFrom = inline.parsed.updatedFrom || cleanDate(getFilterValue(filters, ['updated_from']));
+  var updTo = inline.parsed.updatedTo || cleanDate(getFilterValue(filters, ['updated_to']));
+  if (updFrom || updTo) {
+    pushParam('last_episode_published_date_range', 'custom');
+    if (updFrom) pushParam('last_episode_published_date_start', updFrom);
+    if (updTo) pushParam('last_episode_published_date_end', updTo);
+  } else {
+    var rawUpdated = inline.parsed.updated || DATE_RANGE_VALUE_MAP[getFilterValue(filters, ['last_updated', 'updated_within'])] || '';
+    if (DATE_RANGE_VALUE_MAP[rawUpdated]) {
+      pushParam('last_episode_published_date_range', DATE_RANGE_VALUE_MAP[rawUpdated]);
+    }
   }
 
-  var rawPublished = DATE_RANGE_VALUE_MAP[getFilterValue(filters, ['published_within', 'published_date'])] || '';
-  if (rawPublished) {
-    pushParam('published_date_range', rawPublished);
+  var pubFrom = inline.parsed.publishedFrom || cleanDate(getFilterValue(filters, ['published_from']));
+  var pubTo = inline.parsed.publishedTo || cleanDate(getFilterValue(filters, ['published_to']));
+  if (pubFrom || pubTo) {
+    pushParam('published_date_range', 'custom');
+    if (pubFrom) pushParam('published_date_start', pubFrom);
+    if (pubTo) pushParam('published_date_end', pubTo);
+  } else {
+    var rawPublished = inline.parsed.published || DATE_RANGE_VALUE_MAP[getFilterValue(filters, ['published_within', 'published_date'])] || '';
+    if (DATE_RANGE_VALUE_MAP[rawPublished]) {
+      pushParam('published_date_range', DATE_RANGE_VALUE_MAP[rawPublished]);
+    }
   }
 
-  var includeConds = mapArrayValues(
-    getFilterValue(filters, ['include_conditions']),
-    CONDITION_VALUE_MAP,
+  var rawContestPicker = getFilterValue(filters, ['contest']);
+  var rawContestPath = String(getFilterValue(filters, ['contest_path', 'contest_path_segment']) || '').trim();
+  var contestPath = inline.parsed.contest || rawContestPath || CONTEST_VALUE_MAP[rawContestPicker] || '';
+  if (contestPath) {
+    pushParam('contest_path_segment', contestPath);
+    var contestCat = inline.parsed.contestCategory || String(getFilterValue(filters, ['contest_category', 'contest_category_number']) || '').replace(/[^0-9]/g, '');
+    if (contestCat) {
+      pushParam('contest_category_number', contestCat);
+    }
+  }
+
+  var includeConds = mergeUnique(
+    mapArrayValues(getFilterValue(filters, ['include_conditions']), CONDITION_VALUE_MAP),
+    inline.parsed.includeConditions,
   );
   if (includeConds.length > 0) {
     pushParam('inclusion_conditions', includeConds.join(','));
   }
 
-  var excludeConds = mapArrayValues(
-    getFilterValue(filters, ['exclude_conditions']),
-    CONDITION_VALUE_MAP,
+  var excludeConds = mergeUnique(
+    mapArrayValues(getFilterValue(filters, ['exclude_conditions']), CONDITION_VALUE_MAP),
+    inline.parsed.excludeConditions,
   );
   var flagSet = { cruel: true, violent: true, sexual: true };
   var otherExcludes = [];
@@ -327,7 +483,7 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
     var c = excludeConds[i];
     if (flagSet[c]) {
       pushParam('exclusion_flag_name', c);
-    } else {
+    } else if (VALID_CONDITIONS[c]) {
       otherExcludes.push(c);
     }
   }
@@ -369,7 +525,7 @@ function parseSearchResults(html) {
     if (!work || !work.id) continue;
 
     var authorRef = work.author && work.author.__ref ? apollo[work.author.__ref] : null;
-    var authorName = (authorRef && authorRef.activityName) || (authorRef && authorRef.name) || '';
+    var authorName = (authorRef && (authorRef.activityName || authorRef.name)) || '';
     var genreLabel = GENRE_LABELS[work.genre] || work.genre || 'カクヨム';
     var statusText = work.serialStatus === 'COMPLETED' ? 'Completed' : 'Ongoing';
     var chars = work.totalCharacterCount || 0;
@@ -398,8 +554,18 @@ function KakuyomuPlugin() {
   this.name = 'Kakuyomu (Fixed)';
   this.icon = DEFAULT_COVER;
   this.site = SITE;
-  this.version = '1.1.3';
+  this.version = '1.2.0';
   this.filters = {
+    include_keywords: {
+      label: 'Include Keywords',
+      value: '',
+      type: 'TextInput',
+    },
+    exclude_keywords: {
+      label: 'Exclude Keywords',
+      value: '',
+      type: 'TextInput',
+    },
     sort_order: {
       label: 'Sort Order',
       value: 'weekly_ranking',
@@ -427,12 +593,10 @@ function KakuyomuPlugin() {
       type: 'Picker',
       options: [
         { label: 'Any length', value: '' },
-        { label: 'Up to 10k chars', value: '-10000' },
-        { label: '10k - 50k chars', value: '10000-50000' },
-        { label: '50k - 100k chars', value: '50000-100000' },
-        { label: '100k - 500k chars', value: '100000-500000' },
-        { label: '500k - 1M chars', value: '500000-1000000' },
-        { label: '1M+ chars', value: '1000000-' },
+        { label: 'Up to 20k chars', value: '-20000' },
+        { label: '20k - 100k chars', value: '20000-100000' },
+        { label: '100k+ chars', value: '100000-' },
+        { label: '500k+ chars', value: '500000-' },
       ],
     },
     min_characters: {
@@ -445,8 +609,25 @@ function KakuyomuPlugin() {
       value: '',
       type: 'TextInput',
     },
+    review_points: {
+      label: 'Review Points',
+      value: '',
+      type: 'Picker',
+      options: [
+        { label: 'Any stars', value: '' },
+        { label: '0 - 9 stars', value: '-9' },
+        { label: '10+ stars', value: '10-' },
+        { label: '100+ stars', value: '100-' },
+        { label: '1,000+ stars', value: '1000-' },
+      ],
+    },
     min_stars: {
       label: 'Min Stars',
+      value: '',
+      type: 'TextInput',
+    },
+    max_stars: {
+      label: 'Max Stars',
       value: '',
       type: 'TextInput',
     },
@@ -459,9 +640,19 @@ function KakuyomuPlugin() {
         { label: 'Past 24 hours', value: '1days' },
         { label: 'Past 7 days', value: '7days' },
         { label: 'Past month', value: '1months' },
-        { label: 'Past 3 months', value: '3months' },
+        { label: 'Past 6 months', value: '6months' },
         { label: 'Past year', value: '1years' },
       ],
+    },
+    updated_from: {
+      label: 'Updated From',
+      value: '',
+      type: 'TextInput',
+    },
+    updated_to: {
+      label: 'Updated To',
+      value: '',
+      type: 'TextInput',
     },
     published_within: {
       label: 'Published Within',
@@ -472,12 +663,74 @@ function KakuyomuPlugin() {
         { label: 'Past 24 hours', value: '1days' },
         { label: 'Past 7 days', value: '7days' },
         { label: 'Past month', value: '1months' },
-        { label: 'Past 3 months', value: '3months' },
+        { label: 'Past 6 months', value: '6months' },
         { label: 'Past year', value: '1years' },
       ],
     },
-    exclude_keywords: {
-      label: 'Exclude Keywords',
+    published_from: {
+      label: 'Published From',
+      value: '',
+      type: 'TextInput',
+    },
+    published_to: {
+      label: 'Published To',
+      value: '',
+      type: 'TextInput',
+    },
+    contest: {
+      label: 'Contest',
+      value: '',
+      type: 'Picker',
+      options: [
+        {
+                "label": "Any contest",
+                "value": ""
+        },
+        {
+                "label": "横浜市×カクヨム「横浜から生まれる物語」コンテスト",
+                "value": "yokohama_2026"
+        },
+        {
+                "label": "カクヨムコンテスト12",
+                "value": "kakuyomu_contest_12"
+        },
+        {
+                "label": "カクヨムコンテスト12【短編】",
+                "value": "kakuyomu_contest_short_12"
+        },
+        {
+                "label": "第１回アース・スター文庫キャラクター小説大賞",
+                "value": "earthstar_2026"
+        },
+        {
+                "label": "カクヨムときめく小説大賞【ナツガタリ'26】",
+                "value": "tokimeku2026"
+        },
+        {
+                "label": "カドコミ漫画原作コンテスト【ナツガタリ'26】",
+                "value": "kadocomi_2026"
+        },
+        {
+                "label": "カクヨムミステリー＆ホラー小説コンテスト【ナツガタリ'26】",
+                "value": "mystery_horror_2026"
+        },
+        {
+                "label": "カクヨムシェアワールド「神格鑑定局」小説コンテスト【ナツガタリ'26】",
+                "value": "sharedworld_kantei_2026"
+        },
+        {
+                "label": "第2回カクヨム短歌賞【ナツガタリ'26】",
+                "value": "tanka_2026"
+        }
+],
+    },
+    contest_path: {
+      label: 'Contest Path',
+      value: '',
+      type: 'TextInput',
+    },
+    contest_category: {
+      label: 'Contest Category',
       value: '',
       type: 'TextInput',
     },
@@ -507,13 +760,15 @@ function KakuyomuPlugin() {
       value: [],
       type: 'CheckboxGroup',
       options: [
-        { label: 'Published / Adapted (書籍化)', value: 'has_publication' },
-        { label: 'Contest Awarded (コンテスト受賞)', value: 'contest_awarded' },
+        { label: 'Cruel Depictions (残酷描写有り)', value: 'cruel' },
+        { label: 'Violent Depictions (暴力描写有り)', value: 'violent' },
+        { label: 'Sexual Depictions (性描写有り)', value: 'sexual' },
+        { label: 'Featured Work (特集ピックアップ)', value: 'feature' },
         { label: 'Kakuyomu Next (ネクスト掲載)', value: 'next' },
-        { label: 'Featured Work (特集)', value: 'feature' },
-        { label: 'Cruel Depictions (残酷描写)', value: 'cruel' },
-        { label: 'Violent Depictions (暴力描写)', value: 'violent' },
-        { label: 'Sexual Depictions (性描写)', value: 'sexual' },
+        { label: 'Published / Adapted (書籍化・メディアミックス)', value: 'has_publication' },
+        { label: 'Contest Awarded (コンテスト受賞)', value: 'contest_awarded' },
+        { label: 'Following Works (フォロー中・要ログイン)', value: 'following' },
+        { label: 'Already Read (閲覧済み・要ログイン)', value: 'read' },
       ],
     },
     exclude_conditions: {
@@ -521,11 +776,15 @@ function KakuyomuPlugin() {
       value: [],
       type: 'CheckboxGroup',
       options: [
-        { label: 'Cruel Depictions (残酷描写)', value: 'cruel' },
-        { label: 'Violent Depictions (暴力描写)', value: 'violent' },
-        { label: 'Sexual Depictions (性描写)', value: 'sexual' },
-        { label: 'Published / Adapted (書籍化)', value: 'has_publication' },
+        { label: 'Cruel Depictions (残酷描写有り)', value: 'cruel' },
+        { label: 'Violent Depictions (暴力描写有り)', value: 'violent' },
+        { label: 'Sexual Depictions (性描写有り)', value: 'sexual' },
+        { label: 'Featured Work (特集ピックアップ)', value: 'feature' },
+        { label: 'Kakuyomu Next (ネクスト掲載)', value: 'next' },
+        { label: 'Published / Adapted (書籍化・メディアミックス)', value: 'has_publication' },
         { label: 'Contest Awarded (コンテスト受賞)', value: 'contest_awarded' },
+        { label: 'Following Works (フォロー中・要ログイン)', value: 'following' },
+        { label: 'Already Read (閲覧済み・要ログイン)', value: 'read' },
       ],
     },
   };

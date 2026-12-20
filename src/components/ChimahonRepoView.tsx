@@ -8,12 +8,17 @@ interface ChimahonRepoViewProps {
 }
 
 const INLINE_OPERATORS: readonly { syntax: string; description: string }[] = [
-  { syntax: 'genre:fantasy', description: 'Filter by Kakuyomu genre key (fantasy, action, sf, romance, etc.)' },
-  { syntax: 'status:completed', description: 'Restrict to completed works (completed or running)' },
-  { syntax: 'order:popular', description: 'Sort by cumulative ranking, weekly_ranking, published_at, or last_episode_published_at' },
-  { syntax: 'min:100000 max:500000', description: 'Bound total character count for immersion length targeting' },
-  { syntax: 'stars:1000', description: 'Require minimum review star points (★)' },
-  { syntax: 'updated:7days', description: 'Filter recently updated works (1days, 7days, 1months, 3months, 1years)' },
+  { syntax: 'genre:fantasy', description: 'Filter by Kakuyomu genre key (all 14 genres supported)' },
+  { syntax: 'status:completed', description: 'Restrict to completed or running (ongoing) works' },
+  { syntax: 'order:popular', description: 'Sort by weekly_ranking, popular, last_episode_published_at, or published_at' },
+  { syntax: 'min:20000 max:100000', description: 'Bound total character count (exact custom min/max)' },
+  { syntax: 'stars:10 maxstars:1000', description: 'Bound review star points (★ min and max)' },
+  { syntax: 'updated:6months', description: 'Last update preset (1days, 7days, 1months, 6months, 1years)' },
+  { syntax: 'pub:1months', description: 'First published preset (1days, 7days, 1months, 6months, 1years)' },
+  { syntax: 'updfrom:2026-01-01 updto:2026-12-31', description: 'Custom last-updated date range (YYYY-MM-DD)' },
+  { syntax: 'pubfrom:2026-01-01 pubto:2026-12-31', description: 'Custom first-published date range (YYYY-MM-DD)' },
+  { syntax: 'contest:kakuyomu_contest_12 contestcat:7', description: 'Filter by contest path segment and optional category number' },
+  { syntax: 'inc:contest_awarded exc:cruel', description: 'Include or exclude any of the 9 Kakuyomu conditions (comma-separated)' },
   { syntax: '-ハーレム -NTR', description: 'Exclude keywords directly inside Chimahon search input' },
 ];
 

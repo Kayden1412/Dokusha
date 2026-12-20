@@ -51,36 +51,35 @@ export const KAKUYOMU_STATUSES: readonly {
   { value: 'completed', ja: '完結済', en: 'Completed' },
 ] as const;
 
+// Exact official presets from https://kakuyomu.jp/search (total_character_count_range)
 export const CHARACTER_COUNT_PRESETS: readonly {
   value: string;
   ja: string;
   en: string;
 }[] = [
   { value: '', ja: '指定なし', en: 'Any length' },
-  { value: '-5000', ja: '〜5,000字', en: 'Up to 5k chars' },
-  { value: '-10000', ja: '〜1万字', en: 'Up to 10k chars' },
-  { value: '10000-50000', ja: '1万〜5万字', en: '10k – 50k chars' },
-  { value: '50000-100000', ja: '5万〜10万字', en: '50k – 100k chars' },
-  { value: '100000-500000', ja: '10万〜50万字', en: '100k – 500k chars' },
-  { value: '500000-1000000', ja: '50万〜100万字', en: '500k – 1M chars' },
-  { value: '1000000-', ja: '100万字〜', en: '1M+ chars' },
+  { value: '-20000', ja: '〜2万字', en: 'Up to 20k chars' },
+  { value: '20000-100000', ja: '2万〜10万字', en: '20k – 100k chars' },
+  { value: '100000-', ja: '10万字〜', en: '100k+ chars' },
+  { value: '500000-', ja: '50万字〜', en: '500k+ chars' },
   { value: 'custom', ja: 'カスタム', en: 'Custom range' },
 ] as const;
 
+// Exact official presets from https://kakuyomu.jp/search (total_review_point_range)
 export const REVIEW_POINT_PRESETS: readonly {
   value: string;
   ja: string;
   en: string;
 }[] = [
   { value: '', ja: '指定なし', en: 'Any stars' },
+  { value: '-9', ja: '〜★9', en: '0 – 9 stars' },
+  { value: '10-', ja: '★10〜', en: '10+ stars' },
   { value: '100-', ja: '★100〜', en: '100+ stars' },
-  { value: '500-', ja: '★500〜', en: '500+ stars' },
   { value: '1000-', ja: '★1,000〜', en: '1,000+ stars' },
-  { value: '5000-', ja: '★5,000〜', en: '5,000+ stars' },
-  { value: '10000-', ja: '★10,000〜', en: '10,000+ stars' },
   { value: 'custom', ja: 'カスタム', en: 'Custom range' },
 ] as const;
 
+// Exact official presets from https://kakuyomu.jp/search (published_date_range / last_episode_published_date_range)
 export const DATE_RANGE_PRESETS: readonly {
   value: string;
   ja: string;
@@ -90,23 +89,122 @@ export const DATE_RANGE_PRESETS: readonly {
   { value: '1days', ja: '24時間以内', en: 'Past 24 hours' },
   { value: '7days', ja: '1週間以内', en: 'Past 7 days' },
   { value: '1months', ja: '1ヶ月以内', en: 'Past month' },
-  { value: '3months', ja: '3ヶ月以内', en: 'Past 3 months' },
+  { value: '6months', ja: '6ヶ月以内', en: 'Past 6 months' },
   { value: '1years', ja: '1年以内', en: 'Past year' },
+  { value: 'custom', ja: 'カスタム', en: 'Custom dates' },
 ] as const;
 
+// Complete SearchWork_WorkCondition list from https://kakuyomu.jp/search
 export const WORK_CONDITIONS: readonly {
   value: string;
   ja: string;
   en: string;
-  kind: 'content' | 'badge';
+  kind: 'content' | 'badge' | 'account';
 }[] = [
-  { value: 'cruel', ja: '残酷描写あり', en: 'Cruel Depictions', kind: 'content' },
-  { value: 'violent', ja: '暴力描写あり', en: 'Violent Depictions', kind: 'content' },
-  { value: 'sexual', ja: '性描写あり', en: 'Sexual Depictions', kind: 'content' },
+  { value: 'cruel', ja: '残酷描写有り', en: 'Cruel Depictions', kind: 'content' },
+  { value: 'violent', ja: '暴力描写有り', en: 'Violent Depictions', kind: 'content' },
+  { value: 'sexual', ja: '性描写有り', en: 'Sexual Depictions', kind: 'content' },
+  { value: 'feature', ja: '特集にピックアップされた小説', en: 'Featured Work', kind: 'badge' },
+  { value: 'next', ja: 'ネクスト掲載小説', en: 'Kakuyomu Next', kind: 'badge' },
   { value: 'has_publication', ja: '書籍化・メディアミックス', en: 'Published / Adapted', kind: 'badge' },
-  { value: 'contest_awarded', ja: 'コンテスト受賞', en: 'Contest Awarded', kind: 'badge' },
-  { value: 'next', ja: 'ネクスト掲載', en: 'Kakuyomu Next', kind: 'badge' },
-  { value: 'feature', ja: '特集ピックアップ', en: 'Featured Work', kind: 'badge' },
+  { value: 'contest_awarded', ja: 'コンテスト受賞小説', en: 'Contest Awarded', kind: 'badge' },
+  { value: 'following', ja: 'フォロー中の小説', en: 'Following Works', kind: 'account' },
+  { value: 'read', ja: '閲覧した小説', en: 'Already Read', kind: 'account' },
+] as const;
+
+export interface KakuyomuContestCategory {
+  number: number;
+  name: string;
+}
+
+export interface KakuyomuContest {
+  pathSegment: string;
+  title: string;
+  categories: KakuyomuContestCategory[];
+}
+
+export const KAKUYOMU_DEFAULT_CONTESTS: readonly KakuyomuContest[] = [
+  {
+    pathSegment: 'yokohama_2026',
+    title: '横浜市×カクヨム「横浜から生まれる物語」コンテスト',
+    categories: [
+      { number: 1, name: '横浜×文芸部門' },
+      { number: 2, name: '横浜×ファンタジー・SF部門' },
+    ],
+  },
+  {
+    pathSegment: 'kakuyomu_contest_12',
+    title: 'カクヨムコンテスト12',
+    categories: [
+      { number: 1, name: 'エンタメ総合' },
+      { number: 2, name: '恋愛・溺愛' },
+      { number: 3, name: '異世界ファンタジー【女性主人公】' },
+      { number: 4, name: 'ライト文芸' },
+      { number: 5, name: '冒険ファンタジー' },
+      { number: 6, name: 'スローライフファンタジー' },
+      { number: 7, name: 'ホラー' },
+      { number: 8, name: 'ラブコメ・美少女' },
+      { number: 9, name: 'カクヨムプロ作家' },
+    ],
+  },
+  {
+    pathSegment: 'kakuyomu_contest_short_12',
+    title: 'カクヨムコンテスト12【短編】',
+    categories: [
+      { number: 1, name: '短編小説' },
+      { number: 2, name: 'エッセイ・評論' },
+    ],
+  },
+  {
+    pathSegment: 'earthstar_2026',
+    title: '第１回アース・スター文庫キャラクター小説大賞',
+    categories: [],
+  },
+  {
+    pathSegment: 'tokimeku2026',
+    title: "カクヨムときめく小説大賞【ナツガタリ'26】",
+    categories: [
+      { number: 1, name: '西洋・異世界ロマンス部門' },
+      { number: 2, name: '中華・和風ロマンス部門' },
+      { number: 3, name: 'BL部門' },
+      { number: 4, name: '芯のあるヒロイン部門' },
+      { number: 5, name: '仲間・絆の物語部門' },
+      { number: 6, name: '短編【ビギナー】部門' },
+    ],
+  },
+  {
+    pathSegment: 'kadocomi_2026',
+    title: "カドコミ漫画原作コンテスト【ナツガタリ'26】",
+    categories: [
+      { number: 1, name: 'カドコミ漫画原作コンテスト部門' },
+      { number: 2, name: 'ワンシーンだけ挑戦！【ビギナー】部門' },
+    ],
+  },
+  {
+    pathSegment: 'mystery_horror_2026',
+    title: "カクヨムミステリー＆ホラー小説コンテスト【ナツガタリ'26】",
+    categories: [
+      { number: 1, name: '長編ミステリー部門' },
+      { number: 2, name: '長編ホラー部門' },
+      { number: 3, name: '短編【ビギナー】部門' },
+    ],
+  },
+  {
+    pathSegment: 'sharedworld_kantei_2026',
+    title: "カクヨムシェアワールド「神格鑑定局」小説コンテスト【ナツガタリ'26】",
+    categories: [
+      { number: 1, name: '一般部門' },
+      { number: 2, name: 'ビギナー部門' },
+    ],
+  },
+  {
+    pathSegment: 'tanka_2026',
+    title: "第2回カクヨム短歌賞【ナツガタリ'26】",
+    categories: [
+      { number: 1, name: '10首連作部門' },
+      { number: 2, name: '1首部門' },
+    ],
+  },
 ] as const;
 
 export interface KakuyomuSearchParams {
@@ -122,7 +220,13 @@ export interface KakuyomuSearchParams {
   reviewPointMin?: string;
   reviewPointMax?: string;
   publishedDateRange?: string;
+  publishedDateStart?: string;
+  publishedDateEnd?: string;
   lastEpisodeDateRange?: string;
+  lastEpisodeDateStart?: string;
+  lastEpisodeDateEnd?: string;
+  contestPathSegment?: string;
+  contestCategoryNumber?: string;
   inclusionConditions?: string[];
   exclusionConditions?: string[];
   page?: number;
@@ -214,9 +318,15 @@ export function buildKakuyomuSearchUrl(params: KakuyomuSearchParams): string {
 
   if (params.charCountRange) {
     if (params.charCountRange === 'custom') {
-      url.searchParams.set('total_character_count_range', 'custom');
-      if (params.charCountMin) url.searchParams.set('total_character_count_min', params.charCountMin);
-      if (params.charCountMax) url.searchParams.set('total_character_count_max', params.charCountMax);
+      if (params.charCountMin || params.charCountMax) {
+        url.searchParams.set('total_character_count_range', 'custom');
+        if (params.charCountMin) {
+          url.searchParams.set('total_character_count_min', params.charCountMin);
+        }
+        if (params.charCountMax) {
+          url.searchParams.set('total_character_count_max', params.charCountMax);
+        }
+      }
     } else {
       url.searchParams.set('total_character_count_range', params.charCountRange);
     }
@@ -224,20 +334,59 @@ export function buildKakuyomuSearchUrl(params: KakuyomuSearchParams): string {
 
   if (params.reviewPointRange) {
     if (params.reviewPointRange === 'custom') {
-      url.searchParams.set('total_review_point_range', 'custom');
-      if (params.reviewPointMin) url.searchParams.set('total_review_point_min', params.reviewPointMin);
-      if (params.reviewPointMax) url.searchParams.set('total_review_point_max', params.reviewPointMax);
+      if (params.reviewPointMin || params.reviewPointMax) {
+        url.searchParams.set('total_review_point_range', 'custom');
+        if (params.reviewPointMin) {
+          url.searchParams.set('total_review_point_min', params.reviewPointMin);
+        }
+        if (params.reviewPointMax) {
+          url.searchParams.set('total_review_point_max', params.reviewPointMax);
+        }
+      }
     } else {
       url.searchParams.set('total_review_point_range', params.reviewPointRange);
     }
   }
 
   if (params.publishedDateRange) {
-    url.searchParams.set('published_date_range', params.publishedDateRange);
+    if (params.publishedDateRange === 'custom') {
+      if (params.publishedDateStart || params.publishedDateEnd) {
+        url.searchParams.set('published_date_range', 'custom');
+        if (params.publishedDateStart) {
+          url.searchParams.set('published_date_start', params.publishedDateStart);
+        }
+        if (params.publishedDateEnd) {
+          url.searchParams.set('published_date_end', params.publishedDateEnd);
+        }
+      }
+    } else {
+      url.searchParams.set('published_date_range', params.publishedDateRange);
+    }
   }
 
   if (params.lastEpisodeDateRange) {
-    url.searchParams.set('last_episode_published_date_range', params.lastEpisodeDateRange);
+    if (params.lastEpisodeDateRange === 'custom') {
+      if (params.lastEpisodeDateStart || params.lastEpisodeDateEnd) {
+        url.searchParams.set('last_episode_published_date_range', 'custom');
+        if (params.lastEpisodeDateStart) {
+          url.searchParams.set('last_episode_published_date_start', params.lastEpisodeDateStart);
+        }
+        if (params.lastEpisodeDateEnd) {
+          url.searchParams.set('last_episode_published_date_end', params.lastEpisodeDateEnd);
+        }
+      }
+    } else {
+      url.searchParams.set('last_episode_published_date_range', params.lastEpisodeDateRange);
+    }
+  }
+
+  const contestPath = params.contestPathSegment?.trim();
+  if (contestPath) {
+    url.searchParams.set('contest_path_segment', contestPath);
+    const contestCategory = params.contestCategoryNumber?.trim();
+    if (contestCategory && /^[0-9]+$/.test(contestCategory)) {
+      url.searchParams.set('contest_category_number', contestCategory);
+    }
   }
 
   if (params.inclusionConditions && params.inclusionConditions.length > 0) {

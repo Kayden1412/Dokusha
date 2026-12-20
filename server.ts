@@ -7,8 +7,10 @@ import express, { type Request, type Response } from 'express';
 import {
   buildKakuyomuSearchUrl,
   getGenreDisplay,
+  KAKUYOMU_DEFAULT_CONTESTS,
   type KakuyomuChapterContent,
   type KakuyomuChapterItem,
+  type KakuyomuContest,
   type KakuyomuNovelDetail,
   type KakuyomuNovelSummary,
   type KakuyomuOrderValue,
@@ -173,6 +175,52 @@ async function createServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
 
+  let cachedContests: { items: KakuyomuContest[]; fetchedAt: number } | null = null;
+  const CONTEST_CACHE_MS = 15 * 60 * 1000;
+
+  app.get('/api/kakuyomu/contests', async (_req: Request, res: Response) => {
+    const now = Date.now();
+    if (cachedContests && now - cachedContests.fetchedAt < CONTEST_CACHE_MS) {
+      res.json({ contests: cachedContests.items, source: 'cache' });
+      return;
+    }
+
+    try {
+      const html = await fetchKakuyomuHtml(`${KAKUYOMU_ORIGIN}/search`);
+      const apollo = extractApolloState(html);
+      if (!apollo) {
+        res.json({ contests: KAKUYOMU_DEFAULT_CONTESTS, source: 'fallback' });
+        return;
+      }
+
+      const contests: KakuyomuContest[] = [];
+      for (const key of Object.keys(apollo)) {
+        if (!key.startsWith('Contest:')) continue;
+        const c = apollo[key];
+        const pathSegment = typeof c?.pathSegment === 'string' ? c.pathSegment : '';
+        const title = typeof c?.title === 'string' ? c.title : '';
+        if (!pathSegment || !title) continue;
+        const rawCats = Array.isArray(c.categories) ? c.categories : [];
+        const categories = rawCats
+          .map((cat) => {
+            const obj = cat as Record<string, unknown>;
+            const number = Number(obj?.number);
+            const name = typeof obj?.name === 'string' ? obj.name : '';
+            return Number.isFinite(number) && number > 0 && name ? { number, name } : null;
+          })
+          .filter((item): item is { number: number; name: string } => item !== null);
+        contests.push({ pathSegment, title, categories });
+      }
+
+      const items =
+        contests.length > 0 ? contests : [...KAKUYOMU_DEFAULT_CONTESTS];
+      cachedContests = { items, fetchedAt: now };
+      res.json({ contests: items, source: contests.length > 0 ? 'live' : 'fallback' });
+    } catch {
+      res.json({ contests: KAKUYOMU_DEFAULT_CONTESTS, source: 'fallback' });
+    }
+  });
+
   app.get('/api/kakuyomu/search', async (req: Request, res: Response) => {
     try {
       const orderRaw = String(req.query.order ?? 'weekly_ranking');
@@ -209,9 +257,25 @@ async function createServer() {
           typeof req.query.reviewPointMax === 'string' ? req.query.reviewPointMax : '',
         publishedDateRange:
           typeof req.query.publishedDateRange === 'string' ? req.query.publishedDateRange : '',
+        publishedDateStart:
+          typeof req.query.publishedDateStart === 'string' ? req.query.publishedDateStart : '',
+        publishedDateEnd:
+          typeof req.query.publishedDateEnd === 'string' ? req.query.publishedDateEnd : '',
         lastEpisodeDateRange:
           typeof req.query.lastEpisodeDateRange === 'string'
             ? req.query.lastEpisodeDateRange
+            : '',
+        lastEpisodeDateStart:
+          typeof req.query.lastEpisodeDateStart === 'string'
+            ? req.query.lastEpisodeDateStart
+            : '',
+        lastEpisodeDateEnd:
+          typeof req.query.lastEpisodeDateEnd === 'string' ? req.query.lastEpisodeDateEnd : '',
+        contestPathSegment:
+          typeof req.query.contestPathSegment === 'string' ? req.query.contestPathSegment : '',
+        contestCategoryNumber:
+          typeof req.query.contestCategoryNumber === 'string'
+            ? req.query.contestCategoryNumber
             : '',
         inclusionConditions: parseCsvList(req.query.inclusionConditions),
         exclusionConditions: parseCsvList(req.query.exclusionConditions),
@@ -248,6 +312,8 @@ async function createServer() {
       res.json({
         searchUrl,
         page,
+        totalCount:
+          typeof connection?.totalCount === 'number' ? connection.totalCount : undefined,
         hasNextPage: connection?.pageInfo?.hasNextPage ?? works.length >= 20,
         works,
       });

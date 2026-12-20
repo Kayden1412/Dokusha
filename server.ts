@@ -18,6 +18,11 @@ import {
   type KakuyomuSerialStatus,
 } from './src/shared/kakuyomu.ts';
 import {
+  KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+  type KakuyomuKeywordSection,
+  type KakuyomuRecommendedKeywords,
+} from './src/shared/kakuyomuKeywords.ts';
+import {
   buildChimahonManifest,
   DEFAULT_PLUGIN_OPTIONS,
   generateChimahonKakuyomuPlugin,
@@ -175,22 +180,55 @@ async function createServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
 
-  let cachedContests: { items: KakuyomuContest[]; fetchedAt: number } | null = null;
-  const CONTEST_CACHE_MS = 15 * 60 * 1000;
+  interface CachedSearchMeta {
+    contests: KakuyomuContest[];
+    recommendedKeywords: KakuyomuRecommendedKeywords;
+    source: 'live' | 'fallback';
+    fetchedAt: number;
+  }
 
-  app.get('/api/kakuyomu/contests', async (_req: Request, res: Response) => {
+  let cachedSearchMeta: CachedSearchMeta | null = null;
+  const SEARCH_META_CACHE_MS = 15 * 60 * 1000;
+
+  function parseKeywordSections(
+    apollo: ApolloState,
+    rootRefs: unknown,
+  ): KakuyomuKeywordSection[] {
+    if (!Array.isArray(rootRefs)) return [];
+    const sections: KakuyomuKeywordSection[] = [];
+    for (const ref of rootRefs) {
+      const refKey = (ref as ApolloRef | undefined)?.__ref;
+      const obj = refKey ? apollo[refKey] : (ref as ApolloRecord | undefined);
+      if (!obj) continue;
+      const id = String(obj.id ?? '');
+      const title = typeof obj.title === 'string' ? obj.title : '';
+      const rawKeywords = Array.isArray(obj.keywords) ? obj.keywords : [];
+      const keywords = rawKeywords
+        .map((k) => (typeof k === 'string' ? k.trim() : ''))
+        .filter(Boolean);
+      if (title && keywords.length > 0) {
+        sections.push({ id, title, keywords });
+      }
+    }
+    return sections;
+  }
+
+  async function getKakuyomuSearchMeta(): Promise<CachedSearchMeta> {
     const now = Date.now();
-    if (cachedContests && now - cachedContests.fetchedAt < CONTEST_CACHE_MS) {
-      res.json({ contests: cachedContests.items, source: 'cache' });
-      return;
+    if (cachedSearchMeta && now - cachedSearchMeta.fetchedAt < SEARCH_META_CACHE_MS) {
+      return cachedSearchMeta;
     }
 
     try {
       const html = await fetchKakuyomuHtml(`${KAKUYOMU_ORIGIN}/search`);
       const apollo = extractApolloState(html);
       if (!apollo) {
-        res.json({ contests: KAKUYOMU_DEFAULT_CONTESTS, source: 'fallback' });
-        return;
+        return {
+          contests: [...KAKUYOMU_DEFAULT_CONTESTS],
+          recommendedKeywords: KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+          source: 'fallback',
+          fetchedAt: now,
+        };
       }
 
       const contests: KakuyomuContest[] = [];
@@ -212,13 +250,49 @@ async function createServer() {
         contests.push({ pathSegment, title, categories });
       }
 
-      const items =
-        contests.length > 0 ? contests : [...KAKUYOMU_DEFAULT_CONTESTS];
-      cachedContests = { items, fetchedAt: now };
-      res.json({ contests: items, source: contests.length > 0 ? 'live' : 'fallback' });
+      const root = apollo.ROOT_QUERY ?? {};
+      const character = parseKeywordSections(apollo, root.characterRecommendedKeywordSections);
+      const story = parseKeywordSections(apollo, root.storyRecommendedKeywordSections);
+      const misc = parseKeywordSections(apollo, root.miscRecommendedKeywordSections);
+
+      const meta: CachedSearchMeta = {
+        contests: contests.length > 0 ? contests : [...KAKUYOMU_DEFAULT_CONTESTS],
+        recommendedKeywords: {
+          character:
+            character.length > 0 ? character : KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.character,
+          story: story.length > 0 ? story : KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.story,
+          misc: misc.length > 0 ? misc : KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.misc,
+        },
+        source: contests.length > 0 || character.length > 0 ? 'live' : 'fallback',
+        fetchedAt: now,
+      };
+      cachedSearchMeta = meta;
+      return meta;
     } catch {
-      res.json({ contests: KAKUYOMU_DEFAULT_CONTESTS, source: 'fallback' });
+      return {
+        contests: [...KAKUYOMU_DEFAULT_CONTESTS],
+        recommendedKeywords: KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+        source: 'fallback',
+        fetchedAt: now,
+      };
     }
+  }
+
+  app.get('/api/kakuyomu/search-meta', async (_req: Request, res: Response) => {
+    const meta = await getKakuyomuSearchMeta();
+    res.json({
+      contests: meta.contests,
+      recommendedKeywords: meta.recommendedKeywords,
+      source: meta.source,
+    });
+  });
+
+  app.get('/api/kakuyomu/contests', async (_req: Request, res: Response) => {
+    const meta = await getKakuyomuSearchMeta();
+    res.json({
+      contests: meta.contests,
+      source: meta.source,
+    });
   });
 
   app.get('/api/kakuyomu/search', async (req: Request, res: Response) => {

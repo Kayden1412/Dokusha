@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import {
   buildKakuyomuSearchUrl,
@@ -28,6 +29,11 @@ import {
   type KakuyomuSearchParams,
   type KakuyomuSerialStatus,
 } from '../shared/kakuyomu.ts';
+import {
+  KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+  type KakuyomuRecommendedKeywords,
+} from '../shared/kakuyomuKeywords.ts';
+import { ConditionsModal, type ConditionModalTab } from './ConditionsModal.tsx';
 
 interface AdvancedSearchViewProps {
   onSelectNovel: (novel: KakuyomuNovelSummary) => void;
@@ -67,8 +73,9 @@ interface SearchResponse {
   error?: string;
 }
 
-interface ContestsResponse {
+interface SearchMetaResponse {
   contests: KakuyomuContest[];
+  recommendedKeywords: KakuyomuRecommendedKeywords;
   source: string;
 }
 
@@ -134,6 +141,12 @@ export function AdvancedSearchView({ onSelectNovel }: AdvancedSearchViewProps) {
   const [contests, setContests] = useState<readonly KakuyomuContest[]>(
     KAKUYOMU_DEFAULT_CONTESTS,
   );
+  const [recommendedKeywords, setRecommendedKeywords] = useState<KakuyomuRecommendedKeywords>(
+    KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+  );
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [conditionsTab, setConditionsTab] = useState<ConditionModalTab>('genre');
+  const [draftFilters, setDraftFilters] = useState<KakuyomuSearchParams>(INITIAL_FILTERS);
   const [customContestMode, setCustomContestMode] = useState(false);
   const [results, setResults] = useState<KakuyomuNovelSummary[]>([]);
   const [totalCount, setTotalCount] = useState<number | undefined>(undefined);
@@ -142,6 +155,12 @@ export function AdvancedSearchView({ onSelectNovel }: AdvancedSearchViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const openConditionsModal = (tab: ConditionModalTab = 'genre') => {
+    setDraftFilters(filters);
+    setConditionsTab(tab);
+    setConditionsOpen(true);
+  };
 
   const liveSearchUrl = useMemo(() => buildKakuyomuSearchUrl(filters), [filters]);
 
@@ -204,15 +223,19 @@ export function AdvancedSearchView({ onSelectNovel }: AdvancedSearchViewProps) {
   useEffect(() => {
     void executeSearch(filters);
     let cancelled = false;
-    fetch('/api/kakuyomu/contests')
-      .then((res) => (res.ok ? (res.json() as Promise<ContestsResponse>) : null))
+    fetch('/api/kakuyomu/search-meta')
+      .then((res) => (res.ok ? (res.json() as Promise<SearchMetaResponse>) : null))
       .then((data) => {
-        if (!cancelled && data && Array.isArray(data.contests) && data.contests.length > 0) {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.contests) && data.contests.length > 0) {
           setContests(data.contests);
+        }
+        if (data.recommendedKeywords) {
+          setRecommendedKeywords(data.recommendedKeywords);
         }
       })
       .catch(() => {
-        // Keep bundled fallback contest list
+        // Keep bundled fallback metadata
       });
     return () => {
       cancelled = true;
@@ -1054,6 +1077,237 @@ export function AdvancedSearchView({ onSelectNovel }: AdvancedSearchViewProps) {
               </div>
             </div>
 
+            {/* 条件を追加 / 条件を変更 button matching kakuyomu.jp/search */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => openConditionsModal('genre')}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{activeFilterCount > 0 ? '条件を変更' : '条件を追加'}</span>
+                {activeFilterCount > 0 && (
+                  <span className="font-mono text-[11px] text-blue-700 tabular-nums">
+                    ({activeFilterCount})
+                  </span>
+                )}
+              </button>
+              {(['genre', 'character', 'story', 'misc', 'detail'] as const).map((tabId) => {
+                const labels: Record<ConditionModalTab, string> = {
+                  genre: 'ジャンル',
+                  character: 'キャラ',
+                  story: 'ストーリー',
+                  misc: 'その他',
+                  detail: '詳細条件',
+                };
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => openConditionsModal(tabId)}
+                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                  >
+                    {labels[tabId]}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active removable condition chips */}
+            {activeFilterCount > 0 && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {filters.genres?.map((gid) => {
+                  const g = KAKUYOMU_GENRES.find((x) => x.id === gid);
+                  return (
+                    <button
+                      key={`chip-g-${gid}`}
+                      type="button"
+                      onClick={() => toggleGenre(gid)}
+                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                    >
+                      <span>{g?.ja ?? gid}</span>
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+                {filters.serialStatus && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({ ...prev, page: 1, serialStatus: '' }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span>
+                      {KAKUYOMU_STATUSES.find((s) => s.value === filters.serialStatus)?.ja ??
+                        filters.serialStatus}
+                    </span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.charCountRange && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        charCountRange: '',
+                        charCountMin: '',
+                        charCountMax: '',
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span>
+                      長さ:{' '}
+                      {filters.charCountRange === 'custom'
+                        ? `${filters.charCountMin || 0}〜${filters.charCountMax || ''}`
+                        : CHARACTER_COUNT_PRESETS.find((p) => p.value === filters.charCountRange)
+                            ?.ja ?? filters.charCountRange}
+                    </span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.reviewPointRange && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        reviewPointRange: '',
+                        reviewPointMin: '',
+                        reviewPointMax: '',
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span>
+                      ★:{' '}
+                      {filters.reviewPointRange === 'custom'
+                        ? `${filters.reviewPointMin || 0}〜${filters.reviewPointMax || ''}`
+                        : REVIEW_POINT_PRESETS.find((p) => p.value === filters.reviewPointRange)
+                            ?.ja ?? filters.reviewPointRange}
+                    </span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.lastEpisodeDateRange && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        lastEpisodeDateRange: '',
+                        lastEpisodeDateStart: '',
+                        lastEpisodeDateEnd: '',
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span>
+                      更新日:{' '}
+                      {filters.lastEpisodeDateRange === 'custom'
+                        ? `${filters.lastEpisodeDateStart || ''}〜${filters.lastEpisodeDateEnd || ''}`
+                        : DATE_RANGE_PRESETS.find((p) => p.value === filters.lastEpisodeDateRange)
+                            ?.ja ?? filters.lastEpisodeDateRange}
+                    </span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.publishedDateRange && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        publishedDateRange: '',
+                        publishedDateStart: '',
+                        publishedDateEnd: '',
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span>
+                      公開日:{' '}
+                      {filters.publishedDateRange === 'custom'
+                        ? `${filters.publishedDateStart || ''}〜${filters.publishedDateEnd || ''}`
+                        : DATE_RANGE_PRESETS.find((p) => p.value === filters.publishedDateRange)
+                            ?.ja ?? filters.publishedDateRange}
+                    </span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.contestPathSegment && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        contestPathSegment: '',
+                        contestCategoryNumber: '',
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    <span className="max-w-[200px] truncate">
+                      {selectedContest?.title ?? filters.contestPathSegment}
+                      {filters.contestCategoryNumber ? ` #${filters.contestCategoryNumber}` : ''}
+                    </span>
+                    <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+                {filters.inclusionConditions?.map((c) => (
+                  <button
+                    key={`chip-inc-${c}`}
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        inclusionConditions: prev.inclusionConditions?.filter((x) => x !== c),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                  >
+                    <span>+{WORK_CONDITIONS.find((x) => x.value === c)?.ja ?? c}</span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ))}
+                {filters.exclusionConditions?.map((c) => (
+                  <button
+                    key={`chip-exc-${c}`}
+                    type="button"
+                    onClick={() =>
+                      applyAndSearch((prev) => ({
+                        ...prev,
+                        page: 1,
+                        exclusionConditions: prev.exclusionConditions?.filter((x) => x !== c),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100"
+                  >
+                    <span>−{WORK_CONDITIONS.find((x) => x.value === c)?.ja ?? c}</span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ))}
+                {filters.exQ && (
+                  <button
+                    type="button"
+                    onClick={() => applyAndSearch((prev) => ({ ...prev, page: 1, exQ: '' }))}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100"
+                  >
+                    <span>除外: {filters.exQ}</span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Live Search URL Readout */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
               <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1317,6 +1571,23 @@ export function AdvancedSearchView({ onSelectNovel }: AdvancedSearchViewProps) {
           )}
         </section>
       </div>
+
+      <ConditionsModal
+        isOpen={conditionsOpen}
+        initialTab={conditionsTab}
+        draft={draftFilters}
+        contests={contests}
+        recommendedKeywords={recommendedKeywords}
+        onChangeDraft={(updater) => setDraftFilters(updater)}
+        onClearAll={() => setDraftFilters({ ...INITIAL_FILTERS, order: draftFilters.order })}
+        onApply={() => {
+          const next = { ...draftFilters, page: 1 };
+          setFilters(next);
+          setConditionsOpen(false);
+          void executeSearch(next);
+        }}
+        onClose={() => setConditionsOpen(false)}
+      />
     </div>
   );
 }

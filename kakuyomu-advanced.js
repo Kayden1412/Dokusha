@@ -378,7 +378,25 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
 
   var inline = parseInlineQuery(searchTerm);
   var rawKeyword = getFilterValue(filters, ['include_keywords', 'keyword']);
-  var q = [inline.q, rawKeyword ? String(rawKeyword).trim() : ''].filter(Boolean).join(' ');
+  var baseTerms = [inline.q, rawKeyword ? String(rawKeyword).trim() : '']
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  var recGroups = [
+    getFilterValue(filters, ['character_keywords']),
+    getFilterValue(filters, ['story_keywords']),
+    getFilterValue(filters, ['other_keywords']),
+  ];
+  for (var rg = 0; rg < recGroups.length; rg++) {
+    var arr = recGroups[rg];
+    if (Array.isArray(arr)) {
+      for (var ri = 0; ri < arr.length; ri++) {
+        var kw = String(arr[ri] || '').trim();
+        if (kw && baseTerms.indexOf(kw) === -1) baseTerms.push(kw);
+      }
+    }
+  }
+  var q = baseTerms.join(' ');
   pushParam('q', q);
 
   var rawExQ = getFilterValue(filters, ['exclude_keywords', 'exclude_keyword']);
@@ -554,7 +572,7 @@ function KakuyomuPlugin() {
   this.name = 'Kakuyomu (Fixed)';
   this.icon = DEFAULT_COVER;
   this.site = SITE;
-  this.version = '1.2.0';
+  this.version = '1.3.0';
   this.filters = {
     include_keywords: {
       label: 'Include Keywords',
@@ -754,6 +772,1059 @@ function KakuyomuPlugin() {
         { label: 'Maho no i-land (魔法のiらんど)', value: 'maho' },
         { label: 'Fan Fiction (二次創作)', value: 'fan_fiction' },
       ],
+    },
+    character_keywords: {
+      label: 'Character Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: [
+        {
+                "label": "公女",
+                "value": "公女"
+        },
+        {
+                "label": "将官",
+                "value": "将官"
+        },
+        {
+                "label": "魔王",
+                "value": "魔王"
+        },
+        {
+                "label": "賢者",
+                "value": "賢者"
+        },
+        {
+                "label": "領主",
+                "value": "領主"
+        },
+        {
+                "label": "貴族",
+                "value": "貴族"
+        },
+        {
+                "label": "悪役令嬢",
+                "value": "悪役令嬢"
+        },
+        {
+                "label": "勇者",
+                "value": "勇者"
+        },
+        {
+                "label": "騎士",
+                "value": "騎士"
+        },
+        {
+                "label": "冒険者",
+                "value": "冒険者"
+        },
+        {
+                "label": "奴隷",
+                "value": "奴隷"
+        },
+        {
+                "label": "聖女",
+                "value": "聖女"
+        },
+        {
+                "label": "王子",
+                "value": "王子"
+        },
+        {
+                "label": "作家",
+                "value": "作家"
+        },
+        {
+                "label": "警察",
+                "value": "警察"
+        },
+        {
+                "label": "医者",
+                "value": "医者"
+        },
+        {
+                "label": "家庭教師",
+                "value": "家庭教師"
+        },
+        {
+                "label": "侍",
+                "value": "侍"
+        },
+        {
+                "label": "ヤクザ",
+                "value": "ヤクザ"
+        },
+        {
+                "label": "パーティ",
+                "value": "パーティ"
+        },
+        {
+                "label": "記者",
+                "value": "記者"
+        },
+        {
+                "label": "アイドル",
+                "value": "アイドル"
+        },
+        {
+                "label": "忍者",
+                "value": "忍者"
+        },
+        {
+                "label": "配信者",
+                "value": "配信者"
+        },
+        {
+                "label": "インフルエンサー",
+                "value": "インフルエンサー"
+        },
+        {
+                "label": "メイド",
+                "value": "メイド"
+        },
+        {
+                "label": "探偵",
+                "value": "探偵"
+        },
+        {
+                "label": "商人",
+                "value": "商人"
+        },
+        {
+                "label": "軍人",
+                "value": "軍人"
+        },
+        {
+                "label": "巫女",
+                "value": "巫女"
+        },
+        {
+                "label": "お嬢様",
+                "value": "お嬢様"
+        },
+        {
+                "label": "VTuber",
+                "value": "VTuber"
+        },
+        {
+                "label": "主婦",
+                "value": "主婦"
+        },
+        {
+                "label": "怪盗",
+                "value": "怪盗"
+        },
+        {
+                "label": "殺し屋",
+                "value": "殺し屋"
+        },
+        {
+                "label": "魔法少女",
+                "value": "魔法少女"
+        },
+        {
+                "label": "陰陽師",
+                "value": "陰陽師"
+        },
+        {
+                "label": "社畜",
+                "value": "社畜"
+        },
+        {
+                "label": "ハッカー",
+                "value": "ハッカー"
+        },
+        {
+                "label": "殺人鬼",
+                "value": "殺人鬼"
+        },
+        {
+                "label": "魔女",
+                "value": "魔女"
+        },
+        {
+                "label": "小学生",
+                "value": "小学生"
+        },
+        {
+                "label": "女主人公",
+                "value": "女主人公"
+        },
+        {
+                "label": "老人",
+                "value": "老人"
+        },
+        {
+                "label": "大学生",
+                "value": "大学生"
+        },
+        {
+                "label": "おっさん",
+                "value": "おっさん"
+        },
+        {
+                "label": "高校生",
+                "value": "高校生"
+        },
+        {
+                "label": "中学生",
+                "value": "中学生"
+        },
+        {
+                "label": "中年",
+                "value": "中年"
+        },
+        {
+                "label": "社会人",
+                "value": "社会人"
+        },
+        {
+                "label": "男主人公",
+                "value": "男主人公"
+        },
+        {
+                "label": "最強",
+                "value": "最強"
+        },
+        {
+                "label": "ブラコン",
+                "value": "ブラコン"
+        },
+        {
+                "label": "ヤンデレ",
+                "value": "ヤンデレ"
+        },
+        {
+                "label": "悪役",
+                "value": "悪役"
+        },
+        {
+                "label": "超能力",
+                "value": "超能力"
+        },
+        {
+                "label": "天才",
+                "value": "天才"
+        },
+        {
+                "label": "脇役",
+                "value": "脇役"
+        },
+        {
+                "label": "無能",
+                "value": "無能"
+        },
+        {
+                "label": "異能",
+                "value": "異能"
+        },
+        {
+                "label": "TS",
+                "value": "TS"
+        },
+        {
+                "label": "慎重",
+                "value": "慎重"
+        },
+        {
+                "label": "死にたがり",
+                "value": "死にたがり"
+        },
+        {
+                "label": "モブ",
+                "value": "モブ"
+        },
+        {
+                "label": "チート",
+                "value": "チート"
+        },
+        {
+                "label": "狂気",
+                "value": "狂気"
+        },
+        {
+                "label": "凡人",
+                "value": "凡人"
+        },
+        {
+                "label": "精霊",
+                "value": "精霊"
+        },
+        {
+                "label": "エルフ",
+                "value": "エルフ"
+        },
+        {
+                "label": "ロボット",
+                "value": "ロボット"
+        },
+        {
+                "label": "鬼",
+                "value": "鬼"
+        },
+        {
+                "label": "吸血鬼",
+                "value": "吸血鬼"
+        },
+        {
+                "label": "人外",
+                "value": "人外"
+        },
+        {
+                "label": "宇宙人",
+                "value": "宇宙人"
+        },
+        {
+                "label": "神",
+                "value": "神"
+        },
+        {
+                "label": "AI",
+                "value": "AI"
+        },
+        {
+                "label": "悪魔",
+                "value": "悪魔"
+        },
+        {
+                "label": "ゾンビ",
+                "value": "ゾンビ"
+        },
+        {
+                "label": "猫",
+                "value": "猫"
+        },
+        {
+                "label": "ドラゴン",
+                "value": "ドラゴン"
+        },
+        {
+                "label": "もふもふ",
+                "value": "もふもふ"
+        },
+        {
+                "label": "妖怪",
+                "value": "妖怪"
+        },
+        {
+                "label": "幽霊",
+                "value": "幽霊"
+        },
+        {
+                "label": "女神",
+                "value": "女神"
+        },
+        {
+                "label": "孫",
+                "value": "孫"
+        },
+        {
+                "label": "祖父",
+                "value": "祖父"
+        },
+        {
+                "label": "祖母",
+                "value": "祖母"
+        },
+        {
+                "label": "義妹",
+                "value": "義妹"
+        },
+        {
+                "label": "母",
+                "value": "母"
+        },
+        {
+                "label": "娘",
+                "value": "娘"
+        },
+        {
+                "label": "義理",
+                "value": "義理"
+        },
+        {
+                "label": "息子",
+                "value": "息子"
+        },
+        {
+                "label": "弟",
+                "value": "弟"
+        },
+        {
+                "label": "妹",
+                "value": "妹"
+        },
+        {
+                "label": "姉",
+                "value": "姉"
+        },
+        {
+                "label": "父",
+                "value": "父"
+        },
+        {
+                "label": "兄",
+                "value": "兄"
+        },
+        {
+                "label": "夫婦",
+                "value": "夫婦"
+        },
+        {
+                "label": "先生",
+                "value": "先生"
+        },
+        {
+                "label": "社長",
+                "value": "社長"
+        },
+        {
+                "label": "隣人",
+                "value": "隣人"
+        },
+        {
+                "label": "友達",
+                "value": "友達"
+        },
+        {
+                "label": "彼女",
+                "value": "彼女"
+        },
+        {
+                "label": "同級生",
+                "value": "同級生"
+        },
+        {
+                "label": "後輩",
+                "value": "後輩"
+        },
+        {
+                "label": "婚約者",
+                "value": "婚約者"
+        },
+        {
+                "label": "彼氏",
+                "value": "彼氏"
+        },
+        {
+                "label": "部下",
+                "value": "部下"
+        },
+        {
+                "label": "許嫁",
+                "value": "許嫁"
+        },
+        {
+                "label": "家族",
+                "value": "家族"
+        },
+        {
+                "label": "先輩",
+                "value": "先輩"
+        },
+        {
+                "label": "生徒",
+                "value": "生徒"
+        },
+        {
+                "label": "同僚",
+                "value": "同僚"
+        },
+        {
+                "label": "推し",
+                "value": "推し"
+        },
+        {
+                "label": "上司",
+                "value": "上司"
+        },
+        {
+                "label": "幼馴染",
+                "value": "幼馴染"
+        }
+],
+    },
+    story_keywords: {
+      label: 'Story Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: [
+        {
+                "label": "スローライフ",
+                "value": "スローライフ"
+        },
+        {
+                "label": "推理",
+                "value": "推理"
+        },
+        {
+                "label": "異世界転生",
+                "value": "異世界転生"
+        },
+        {
+                "label": "下剋上",
+                "value": "下剋上"
+        },
+        {
+                "label": "メリーバッドエンド",
+                "value": "メリーバッドエンド"
+        },
+        {
+                "label": "ハッピーエンド",
+                "value": "ハッピーエンド"
+        },
+        {
+                "label": "裏切り",
+                "value": "裏切り"
+        },
+        {
+                "label": "異世界転移",
+                "value": "異世界転移"
+        },
+        {
+                "label": "ざまぁ",
+                "value": "ざまぁ"
+        },
+        {
+                "label": "バッドエンド",
+                "value": "バッドエンド"
+        },
+        {
+                "label": "成り上がり",
+                "value": "成り上がり"
+        },
+        {
+                "label": "タイムリープ",
+                "value": "タイムリープ"
+        },
+        {
+                "label": "復讐",
+                "value": "復讐"
+        },
+        {
+                "label": "貞操逆転",
+                "value": "貞操逆転"
+        },
+        {
+                "label": "お仕事",
+                "value": "お仕事"
+        },
+        {
+                "label": "成長",
+                "value": "成長"
+        },
+        {
+                "label": "主人公最強",
+                "value": "主人公最強"
+        },
+        {
+                "label": "婚約破棄",
+                "value": "婚約破棄"
+        },
+        {
+                "label": "追放",
+                "value": "追放"
+        },
+        {
+                "label": "意味がわかると怖い",
+                "value": "意味がわかると怖い"
+        },
+        {
+                "label": "ダーク",
+                "value": "ダーク"
+        },
+        {
+                "label": "シリアス",
+                "value": "シリアス"
+        },
+        {
+                "label": "残酷",
+                "value": "残酷"
+        },
+        {
+                "label": "コメディ",
+                "value": "コメディ"
+        },
+        {
+                "label": "日常",
+                "value": "日常"
+        },
+        {
+                "label": "ヒューマンドラマ",
+                "value": "ヒューマンドラマ"
+        },
+        {
+                "label": "切ない",
+                "value": "切ない"
+        },
+        {
+                "label": "ギャグ",
+                "value": "ギャグ"
+        },
+        {
+                "label": "青春",
+                "value": "青春"
+        },
+        {
+                "label": "ほのぼの",
+                "value": "ほのぼの"
+        },
+        {
+                "label": "ホラー",
+                "value": "ホラー"
+        },
+        {
+                "label": "ハードボイルド",
+                "value": "ハードボイルド"
+        },
+        {
+                "label": "サスペンス",
+                "value": "サスペンス"
+        },
+        {
+                "label": "感動",
+                "value": "感動"
+        },
+        {
+                "label": "無人島",
+                "value": "無人島"
+        },
+        {
+                "label": "ダンジョン",
+                "value": "ダンジョン"
+        },
+        {
+                "label": "宇宙",
+                "value": "宇宙"
+        },
+        {
+                "label": "クトゥルフ",
+                "value": "クトゥルフ"
+        },
+        {
+                "label": "ディストピア",
+                "value": "ディストピア"
+        },
+        {
+                "label": "後宮",
+                "value": "後宮"
+        },
+        {
+                "label": "魔界",
+                "value": "魔界"
+        },
+        {
+                "label": "喫茶店",
+                "value": "喫茶店"
+        },
+        {
+                "label": "和風",
+                "value": "和風"
+        },
+        {
+                "label": "ダークファンタジー",
+                "value": "ダークファンタジー"
+        },
+        {
+                "label": "学園",
+                "value": "学園"
+        },
+        {
+                "label": "山",
+                "value": "山"
+        },
+        {
+                "label": "迷宮",
+                "value": "迷宮"
+        },
+        {
+                "label": "中華",
+                "value": "中華"
+        },
+        {
+                "label": "グルメ",
+                "value": "グルメ"
+        },
+        {
+                "label": "デスゲーム",
+                "value": "デスゲーム"
+        },
+        {
+                "label": "生産",
+                "value": "生産"
+        },
+        {
+                "label": "怪異",
+                "value": "怪異"
+        },
+        {
+                "label": "戦記",
+                "value": "戦記"
+        },
+        {
+                "label": "ミリタリー",
+                "value": "ミリタリー"
+        },
+        {
+                "label": "配信",
+                "value": "配信"
+        },
+        {
+                "label": "開拓",
+                "value": "開拓"
+        },
+        {
+                "label": "内政",
+                "value": "内政"
+        },
+        {
+                "label": "音楽",
+                "value": "音楽"
+        },
+        {
+                "label": "錬金術",
+                "value": "錬金術"
+        },
+        {
+                "label": "ソシャゲ",
+                "value": "ソシャゲ"
+        },
+        {
+                "label": "ゲーム",
+                "value": "ゲーム"
+        },
+        {
+                "label": "乙女ゲーム",
+                "value": "乙女ゲーム"
+        },
+        {
+                "label": "VRMMO",
+                "value": "VRMMO"
+        },
+        {
+                "label": "ガチャ",
+                "value": "ガチャ"
+        },
+        {
+                "label": "RPG",
+                "value": "RPG"
+        },
+        {
+                "label": "ハーレム",
+                "value": "ハーレム"
+        },
+        {
+                "label": "イチャイチャ",
+                "value": "イチャイチャ"
+        },
+        {
+                "label": "女友達",
+                "value": "女友達"
+        },
+        {
+                "label": "ガールズラブ",
+                "value": "ガールズラブ"
+        },
+        {
+                "label": "甘々",
+                "value": "甘々"
+        },
+        {
+                "label": "結婚",
+                "value": "結婚"
+        },
+        {
+                "label": "夫婦",
+                "value": "夫婦"
+        },
+        {
+                "label": "失恋",
+                "value": "失恋"
+        },
+        {
+                "label": "溺愛",
+                "value": "溺愛"
+        },
+        {
+                "label": "三角関係",
+                "value": "三角関係"
+        },
+        {
+                "label": "元彼",
+                "value": "元彼"
+        },
+        {
+                "label": "オフィスラブ",
+                "value": "オフィスラブ"
+        },
+        {
+                "label": "百合",
+                "value": "百合"
+        },
+        {
+                "label": "遠距離",
+                "value": "遠距離"
+        },
+        {
+                "label": "嫉妬",
+                "value": "嫉妬"
+        },
+        {
+                "label": "婚約",
+                "value": "婚約"
+        },
+        {
+                "label": "修羅場",
+                "value": "修羅場"
+        },
+        {
+                "label": "ドロドロ",
+                "value": "ドロドロ"
+        },
+        {
+                "label": "年の差",
+                "value": "年の差"
+        },
+        {
+                "label": "初恋",
+                "value": "初恋"
+        },
+        {
+                "label": "ツンデレ",
+                "value": "ツンデレ"
+        },
+        {
+                "label": "離婚",
+                "value": "離婚"
+        },
+        {
+                "label": "元カノ",
+                "value": "元カノ"
+        },
+        {
+                "label": "浮気",
+                "value": "浮気"
+        },
+        {
+                "label": "不倫",
+                "value": "不倫"
+        },
+        {
+                "label": "同棲",
+                "value": "同棲"
+        },
+        {
+                "label": "純愛",
+                "value": "純愛"
+        },
+        {
+                "label": "片思い",
+                "value": "片思い"
+        },
+        {
+                "label": "BL",
+                "value": "BL"
+        }
+],
+    },
+    other_keywords: {
+      label: 'Other Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: [
+        {
+                "label": "俳句",
+                "value": "俳句"
+        },
+        {
+                "label": "純文学",
+                "value": "純文学"
+        },
+        {
+                "label": "時代小説",
+                "value": "時代小説"
+        },
+        {
+                "label": "短歌",
+                "value": "短歌"
+        },
+        {
+                "label": "都市伝説",
+                "value": "都市伝説"
+        },
+        {
+                "label": "実話",
+                "value": "実話"
+        },
+        {
+                "label": "怪談",
+                "value": "怪談"
+        },
+        {
+                "label": "掲示板",
+                "value": "掲示板"
+        },
+        {
+                "label": "私小説",
+                "value": "私小説"
+        },
+        {
+                "label": "日記",
+                "value": "日記"
+        },
+        {
+                "label": "モキュメンタリー",
+                "value": "モキュメンタリー"
+        },
+        {
+                "label": "詩",
+                "value": "詩"
+        },
+        {
+                "label": "群像劇",
+                "value": "群像劇"
+        },
+        {
+                "label": "童話",
+                "value": "童話"
+        },
+        {
+                "label": "ショートショート",
+                "value": "ショートショート"
+        },
+        {
+                "label": "三国志",
+                "value": "三国志"
+        },
+        {
+                "label": "第二次世界大戦",
+                "value": "第二次世界大戦"
+        },
+        {
+                "label": "中世",
+                "value": "中世"
+        },
+        {
+                "label": "古代",
+                "value": "古代"
+        },
+        {
+                "label": "縄文",
+                "value": "縄文"
+        },
+        {
+                "label": "弥生",
+                "value": "弥生"
+        },
+        {
+                "label": "奈良",
+                "value": "奈良"
+        },
+        {
+                "label": "飛鳥",
+                "value": "飛鳥"
+        },
+        {
+                "label": "平安",
+                "value": "平安"
+        },
+        {
+                "label": "鎌倉",
+                "value": "鎌倉"
+        },
+        {
+                "label": "室町",
+                "value": "室町"
+        },
+        {
+                "label": "南北朝",
+                "value": "南北朝"
+        },
+        {
+                "label": "戦国",
+                "value": "戦国"
+        },
+        {
+                "label": "安土桃山",
+                "value": "安土桃山"
+        },
+        {
+                "label": "江戸",
+                "value": "江戸"
+        },
+        {
+                "label": "幕末",
+                "value": "幕末"
+        },
+        {
+                "label": "明治",
+                "value": "明治"
+        },
+        {
+                "label": "大正",
+                "value": "大正"
+        },
+        {
+                "label": "昭和",
+                "value": "昭和"
+        },
+        {
+                "label": "平成",
+                "value": "平成"
+        },
+        {
+                "label": "現代",
+                "value": "現代"
+        },
+        {
+                "label": "近未来",
+                "value": "近未来"
+        },
+        {
+                "label": "令和",
+                "value": "令和"
+        },
+        {
+                "label": "第13回角川文庫キャラクター小説大賞",
+                "value": "第13回角川文庫キャラクター小説大賞"
+        },
+        {
+                "label": "第34回電撃小説大賞",
+                "value": "第34回電撃小説大賞"
+        },
+        {
+                "label": "カクヨムオンリー",
+                "value": "カクヨムオンリー"
+        },
+        {
+                "label": "民俗学",
+                "value": "民俗学"
+        },
+        {
+                "label": "グルメ",
+                "value": "グルメ"
+        },
+        {
+                "label": "ブロマンス",
+                "value": "ブロマンス"
+        },
+        {
+                "label": "京都",
+                "value": "京都"
+        },
+        {
+                "label": "バディ",
+                "value": "バディ"
+        },
+        {
+                "label": "怪異",
+                "value": "怪異"
+        },
+        {
+                "label": "インターネット文学",
+                "value": "インターネット文学"
+        }
+],
     },
     include_conditions: {
       label: 'Include Conditions',

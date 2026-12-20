@@ -1,4 +1,8 @@
 import { KAKUYOMU_DEFAULT_CONTESTS, type KakuyomuOrderValue } from './kakuyomu.ts';
+import {
+  flattenUniqueKeywords,
+  KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS,
+} from './kakuyomuKeywords.ts';
 
 export interface PluginBuildOptions {
   pluginId: string;
@@ -13,7 +17,7 @@ export interface PluginBuildOptions {
 export const DEFAULT_PLUGIN_OPTIONS: PluginBuildOptions = {
   pluginId: 'kakuyomu-advanced',
   pluginName: 'Kakuyomu (Fixed)',
-  version: '1.2.0',
+  version: '1.3.0',
   defaultOrder: 'weekly_ranking',
   rubyMode: 'preserve',
   includeStatsInSummary: true,
@@ -25,7 +29,7 @@ export function generateChimahonKakuyomuPlugin(
 ): string {
   const safeId = opts.pluginId.replace(/[^a-zA-Z0-9._-]/g, '') || 'kakuyomu-advanced';
   const safeName = opts.pluginName.replace(/['"\\]/g, '') || 'Kakuyomu (Fixed)';
-  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.2.0';
+  const safeVersion = opts.version.replace(/[^0-9.a-zA-Z-]/g, '') || '1.3.0';
   const stripRuby = opts.rubyMode === 'strip';
   const includeStats = opts.includeStatsInSummary;
   const defaultOrder = opts.defaultOrder;
@@ -46,6 +50,16 @@ export function generateChimahonKakuyomuPlugin(
       value: contest.pathSegment,
     });
   }
+
+  const characterKeywordOptions = flattenUniqueKeywords(
+    KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.character,
+  ).map((kw) => ({ label: kw, value: kw }));
+  const storyKeywordOptions = flattenUniqueKeywords(
+    KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.story,
+  ).map((kw) => ({ label: kw, value: kw }));
+  const otherKeywordOptions = flattenUniqueKeywords(
+    KAKUYOMU_DEFAULT_RECOMMENDED_KEYWORDS.misc,
+  ).map((kw) => ({ label: kw, value: kw }));
 
   return `'use strict';
 
@@ -406,7 +420,25 @@ function buildSearchUrl(page, showLatestNovels, filters, searchTerm) {
 
   var inline = parseInlineQuery(searchTerm);
   var rawKeyword = getFilterValue(filters, ['include_keywords', 'keyword']);
-  var q = [inline.q, rawKeyword ? String(rawKeyword).trim() : ''].filter(Boolean).join(' ');
+  var baseTerms = [inline.q, rawKeyword ? String(rawKeyword).trim() : '']
+    .join(' ')
+    .split(/\\s+/)
+    .filter(Boolean);
+  var recGroups = [
+    getFilterValue(filters, ['character_keywords']),
+    getFilterValue(filters, ['story_keywords']),
+    getFilterValue(filters, ['other_keywords']),
+  ];
+  for (var rg = 0; rg < recGroups.length; rg++) {
+    var arr = recGroups[rg];
+    if (Array.isArray(arr)) {
+      for (var ri = 0; ri < arr.length; ri++) {
+        var kw = String(arr[ri] || '').trim();
+        if (kw && baseTerms.indexOf(kw) === -1) baseTerms.push(kw);
+      }
+    }
+  }
+  var q = baseTerms.join(' ');
   pushParam('q', q);
 
   var rawExQ = getFilterValue(filters, ['exclude_keywords', 'exclude_keyword']);
@@ -741,6 +773,24 @@ function KakuyomuPlugin() {
         { label: 'Maho no i-land (魔法のiらんど)', value: 'maho' },
         { label: 'Fan Fiction (二次創作)', value: 'fan_fiction' },
       ],
+    },
+    character_keywords: {
+      label: 'Character Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: ${JSON.stringify(characterKeywordOptions, null, 8)},
+    },
+    story_keywords: {
+      label: 'Story Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: ${JSON.stringify(storyKeywordOptions, null, 8)},
+    },
+    other_keywords: {
+      label: 'Other Keywords',
+      value: [],
+      type: 'CheckboxGroup',
+      options: ${JSON.stringify(otherKeywordOptions, null, 8)},
     },
     include_conditions: {
       label: 'Include Conditions',
